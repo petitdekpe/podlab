@@ -8,10 +8,11 @@ import { track } from '../tracking.js';
  *   formulaire et y fait défiler la page (sans JS, le lien ?seance= fait de même).
  * - La quantité est bornée par les places restantes du billet choisi.
  * - Le total est recalculé à chaque changement (le prix final reste celui de Tick Africa).
+ *   Avec un code promo, il est annoncé « avant remise » : seul Tick Africa la calcule.
  * - Un seul envoi : le bouton est désactivé pendant l'ouverture du paiement.
  */
 export default class extends Controller {
-    static targets = ['form', 'quantity', 'total', 'submit', 'details'];
+    static targets = ['form', 'quantity', 'total', 'totalLabel', 'promo', 'submit', 'details'];
 
     connect() {
         // Places et coordonnées n'apparaissent qu'une fois la séance choisie
@@ -63,6 +64,10 @@ export default class extends Controller {
         // ne corrige que les valeurs complètes (on laisse l'acheteur effacer pour retaper)
         if (this.quantityTarget.value !== '' && Number(this.quantityTarget.value) > max) {
             this.quantityTarget.value = max;
+        }
+
+        if (this.hasTotalLabelTarget && this.hasPromoTarget) {
+            this.totalLabelTarget.textContent = this.promoTarget.value.trim() ? 'Total avant remise' : 'Total';
         }
 
         if (this.hasTotalTarget) {

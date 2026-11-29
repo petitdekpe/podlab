@@ -2512,6 +2512,7 @@ html.is-modal-open { overflow: hidden; }
 }
 .field__input:focus { outline: 2px solid var(--color-bg); outline-offset: 1px; border-color: var(--color-bg); }
 .field__input[aria-invalid="true"] { border-color: #C2392B; }
+.field--promo { margin-bottom: 0; }
 
 .order__error { margin-top: 6px; font-size: 14px; font-weight: 600; color: #B0281A; }
 .order__alert {

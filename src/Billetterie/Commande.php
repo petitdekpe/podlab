@@ -25,6 +25,8 @@ final class Commande
         public string $phone = '',
         /** Une clé par tentative de commande : rejouer le formulaire ne crée pas un second paiement */
         public string $idempotencyKey = '',
+        /** Facultatif ; Tick Africa le vérifie et calcule la remise */
+        public string $promoCode = '',
     ) {
         if ('' === $this->idempotencyKey) {
             $this->idempotencyKey = self::newKey();
@@ -44,6 +46,7 @@ final class Commande
             strtolower(self::clean((string) $r->get('email', ''), 180)),
             self::clean((string) $r->get('telephone', ''), 30),
             preg_match('/^[0-9a-f-]{36}$/', $key) ? $key : '',
+            self::clean((string) $r->get('code_promo', ''), 50),
         );
     }
 
@@ -112,6 +115,9 @@ final class Commande
             ],
             'metadata' => ['seance' => $seance->key, 'source' => 'podlab.beninbouge.com'],
         ];
+        if ('' !== $this->promoCode) {
+            $order['promo_code'] = $this->promoCode;
+        }
         if ('' !== $returnUrl) {
             $order['return_url'] = $returnUrl;
         }

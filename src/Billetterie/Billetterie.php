@@ -93,7 +93,7 @@ final class Billetterie implements ResetInterface
     /**
      * Ouvre le paiement chez Tick Africa.
      *
-     * @return array{order_id: string, payment_url: string}
+     * @return array{order_id: string, payment_url: string, amount: int|null} amount : montant à payer, remise déduite
      *
      * @throws TickAfricaUnavailable
      */
@@ -112,7 +112,11 @@ final class Billetterie implements ResetInterface
         // Les places affichées changent dès qu'un paiement aboutit : on relira le stock
         $this->cache->deleteItem($this->cacheKey($seance->eventId));
 
-        return ['order_id' => (string) ($data['order_id'] ?? ''), 'payment_url' => $url];
+        return [
+            'order_id' => (string) ($data['order_id'] ?? ''),
+            'payment_url' => $url,
+            'amount' => is_numeric($data['amount'] ?? null) ? (int) round((float) $data['amount']) : null,
+        ];
     }
 
     /** Garde la dernière commande échouée, pour l'afficher dans /admin (sans données personnelles). */
@@ -148,6 +152,7 @@ final class Billetterie implements ResetInterface
             'MISSING_SCOPE' === $error =>'La clé n\'a pas le droit de créer des commandes : ajoutez-lui la portée orders:write dans le back-office Tick Africa (API & intégrations).',
             'INVALID_API_KEY' === $error, 401 === $status => 'Tick Africa refuse la clé : régénérez-la et saisissez-la à nouveau.',
             'VALIDATION_ERROR' === $error => 'Tick Africa refuse des données de la commande (champs en cause ci-dessous). Si c\'est return_url : enregistrez l\'URL de retour sur la clé.',
+            'INVALID_PROMO_CODE' === $error => 'Un acheteur a saisi un code promo inconnu, expiré ou épuisé. Si c\'est un code que vous diffusez, vérifiez-le dans le back-office Tick Africa (onglet « Codes promo » de l\'événement).',
             'IDEMPOTENCY_KEY_REUSED' === $error => 'Même tentative renvoyée avec des données différentes. Le site réessaie désormais tout seul : ce cas ne devrait plus bloquer l\'acheteur.',
             'EVENT_REQUIRES_SEAT_SELECTION' === $error => 'Événement avec plan de salle : non vendable par l\'API. Passez-le en placement libre.',
             'EVENT_NOT_ON_SALE' === $error, 'PRODUCT_UNAVAILABLE' === $error => 'L\'événement ou le billet n\'est pas en vente chez Tick Africa.',
@@ -165,6 +170,7 @@ final class Billetterie implements ResetInterface
         return match ($e->apiError) {
             'INSUFFICIENT_STOCK' => 'Il ne reste plus assez de places pour cette séance. Réduisez le nombre de billets ou choisissez une autre séance.',
             'PRODUCT_UNAVAILABLE', 'EVENT_NOT_ON_SALE', 'EVENT_REQUIRES_SEAT_SELECTION' => 'Cette séance n\'est plus en vente. Choisissez-en une autre.',
+            'INVALID_PROMO_CODE' => 'Ce code promo n\'est pas accepté. Corrigez-le, ou effacez-le pour payer au tarif normal : vous n\'avez pas été débité.',
             'VALIDATION_ERROR' => 'Vérifiez vos coordonnées : Tick Africa ne les a pas acceptées.',
             'RATE_LIMITED', 'REQUEST_IN_PROGRESS' => 'Beaucoup de monde réserve en ce moment. Réessayez dans quelques secondes.',
             'MISSING_SCOPE', 'INVALID_API_KEY', 'NO_PAYMENT_URL', 'RETURN_URL_NOT_REGISTERED' => 'La vente en ligne est momentanément indisponible. Réessayez un peu plus tard ou écrivez-nous sur WhatsApp au 0166617878 : vous n\'avez pas été débité.',
@@ -179,8 +185,8 @@ final class Billetterie implements ResetInterface
      */
     public static function fieldErrors(TickAfricaUnavailable $e): array
     {
-        $map = ['customer.first_name' => 'prenom', 'customer.last_name' => 'nom', 'customer.email' => 'email', 'customer.phone' => 'telephone', 'items.0.quantity' => 'quantite'];
-        $errors = [];
+        $map = ['customer.first_name' => 'prenom', 'customer.last_name' => 'nom', 'customer.email' => 'email', 'customer.phone' => 'telephone', 'items.0.quantity' => 'quantite', 'promo_code' => 'code_promo'];
+        $errors = 'INVALID_PROMO_CODE' === $e->apiError ? ['code_promo' => 'Code inconnu, expiré ou épuisé.'] : [];
         foreach ($e->fieldErrors as $field => $messages) {
             if (isset($map[$field])) {
                 $errors[$map[$field]] = \is_array($messages) ? (string) reset($messages) : (string) $messages;

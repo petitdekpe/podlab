@@ -101,7 +101,8 @@ final class HomeController extends AbstractController
             // Mesure d'audience et pixel Meta : aucune donnée sur l'acheteur
             'achat' => [
                 'currency' => 'XOF',
-                'value' => $tarif->price * $commande->quantity,
+                // Montant à payer selon Tick Africa (code promo déduit), sinon plein tarif
+                'value' => $paiement['amount'] ?? $tarif->price * $commande->quantity,
                 'items' => [$seance->article($tarif) + ['quantity' => $commande->quantity]],
             ],
         ]);

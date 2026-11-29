@@ -125,8 +125,15 @@
                 </div>
             </fieldset>
 
+            <div class="field field--promo">
+                <label for="code_promo" class="field__label">Code promo <span class="field__hint">(facultatif)</span></label>
+                <input type="text" id="code_promo" name="code_promo" class="field__input" value="{{ commande.promoCode }}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="50" aria-describedby="code_promo_aide"{{ e.code_promo is defined ? ' aria-invalid="true"' }} data-booking-target="promo">
+                {% if e.code_promo is defined %}<p class="order__error">{{ e.code_promo }}</p>{% endif %}
+                <p id="code_promo_aide" class="field__hint">La remise est déduite à l'étape du paiement.</p>
+            </div>
+
             <div class="order__total">
-                <span>Total</span>
+                <span data-booking-target="totalLabel">Total</span>
                 <span><strong data-booking-target="total">—</strong>&nbsp;FCFA</span>
             </div>
 

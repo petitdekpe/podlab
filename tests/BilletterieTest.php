@@ -15,6 +15,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Request;
 
 final class BilletterieTest extends TestCase
 {
@@ -136,6 +137,47 @@ final class BilletterieTest extends TestCase
         self::assertSame([['product_id' => self::TARIF_MARINA, 'quantity' => 3]], $body['items']);
         self::assertSame('+2290166617878', $body['customer']['phone']);
         self::assertSame('https://podlab.test/billetterie/merci', $body['return_url']);
+        self::assertArrayNotHasKey('promo_code', $body, 'champ vide : rien n\'est envoyé');
+    }
+
+    public function testPromoCodeIsSentAndDiscountedAmountReturned(): void
+    {
+        $billetterie = $this->billetterie([
+            self::MARINA => $this->event(self::TARIF_MARINA, 12),
+            'orders' => new MockResponse(json_encode(['success' => true, 'data' => [
+                'order_id' => 'pay-2', 'status' => 'pending', 'amount' => '16000.00', 'payment_url' => 'https://checkout.fedapay.com/xyz',
+            ]]), ['http_code' => 201]),
+        ]);
+        $commande = Commande::fromRequest(new Request(request: [
+            'billet' => 'marina-28|'.self::TARIF_MARINA, 'quantite' => '2', 'prenom' => 'Awa', 'nom' => 'Diallo',
+            'email' => 'awa@example.com', 'telephone' => '0166617878', 'code_promo' => '  PODLAB20 ',
+        ]));
+        self::assertTrue($commande->validate($billetterie->seances()), json_encode($commande->errors));
+
+        $paiement = $billetterie->commander($commande, '');
+
+        $post = array_values(array_filter($this->calls, fn ($c) => 'POST' === $c['method']))[0];
+        self::assertSame('PODLAB20', json_decode($post['options']['body'], true)['promo_code']);
+        self::assertSame(16000, $paiement['amount']);
+    }
+
+    public function testInvalidPromoCodeIsReportedOnItsField(): void
+    {
+        $billetterie = $this->billetterie([
+            self::MARINA => $this->event(self::TARIF_MARINA, 12),
+            'orders' => new MockResponse(json_encode(['error' => 'INVALID_PROMO_CODE', 'message' => 'Unknown promo code.']), ['http_code' => 422]),
+        ]);
+        $commande = new Commande('marina-28|'.self::TARIF_MARINA, 1, 'Awa', 'Diallo', 'awa@example.com', '0166617878', promoCode: 'FAUX');
+        $billetterie->seances();
+
+        try {
+            $billetterie->commander($commande, '');
+            self::fail('Refus attendu');
+        } catch (TickAfricaUnavailable $e) {
+            self::assertArrayHasKey('code_promo', Billetterie::fieldErrors($e));
+            self::assertStringContainsString('code promo', Billetterie::message($e));
+            self::assertStringContainsString('Codes promo', Billetterie::explain($e->apiError, $e->getCode()));
+        }
     }
 
     public function testBusinessRefusalCarriesTheStableErrorCode(): void
