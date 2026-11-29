@@ -3,21 +3,19 @@ import { Controller } from '@hotwired/stimulus';
 /*
  * Parcours en plusieurs étapes dans une fenêtre pop-up.
  *
- * Panneaux, dans l'ordre : 0 annonce → 1 principe → 2 règles → 3 avertissement
- * → 4 achat. Les étapes 1 et 2 se parcourent librement ; la SEULE validation
- * se fait à la fin (étape 3).
+ * Panneaux, dans l'ordre : 0 annonce → 1 principe → 2 règles → 3 avertissement.
+ * Les étapes 1 et 2 se parcourent librement ; la SEULE validation se fait à la
+ * fin (étape 3).
  *
- * - « Valider et passer à l'achat » reste désactivé tant que la case de
- *   l'étape 3 n'est pas cochée.
+ * - « Valider et choisir mon accès » reste désactivé tant que la case de
+ *   l'étape 3 n'est pas cochée. Il ferme la fenêtre et émet « steps:accepte » :
+ *   le formulaire de billetterie choisit alors l'accès au direct.
  * - Une fois validé, le parcours est mémorisé pour la durée de la visite
  *   (sessionStorage) : si on rouvre la fenêtre, « Acheter un accès au direct »
- *   mène directement à l'achat.
- * - Le formulaire d'achat (iframe[data-lazy-src]) commence à se charger dès que
- *   la personne démarre les étapes, pour être prêt dès la validation.
+ *   mène directement à la dernière étape.
  * - À la fermeture de la fenêtre, on revient à l'annonce.
  *
- * Note : la validation se fait dans le navigateur ; elle n'est pas enregistrée
- * côté serveur.
+ * L'achat se fait dans le formulaire, qui redemande la case : le serveur la vérifie.
  */
 export default class extends Controller {
     static targets = ['panel', 'check', 'next'];
@@ -29,30 +27,20 @@ export default class extends Controller {
     }
 
     start() {
-        // Le formulaire de paiement commence à se charger tout de suite, en arrière-plan,
-        // pendant que la personne lit les étapes : à la validation, il est déjà prêt.
-        this.preload();
         this.show(this.validated() ? this.panelTargets.length - 1 : 1);
     }
 
-    preload() {
-        this.panelTargets.at(-1)?.querySelectorAll('iframe[data-lazy-src]').forEach((frame) => {
-            frame.src = frame.dataset.lazySrc;
-            frame.removeAttribute('data-lazy-src');
-        });
+    next() {
+        this.show(Math.min(this.index + 1, this.panelTargets.length - 1));
     }
 
-    next() {
-        const last = this.panelTargets.length - 1;
-        const target = Math.min(this.index + 1, last);
-
-        // fin de la dernière étape de validation : on mémorise
-        if (target === last) this.remember();
-        this.show(target);
+    finish(event) {
+        this.remember();
+        this.element.close();
+        this.dispatch('accepte', { detail: { billet: event.params.billet } });
     }
 
     back() {
-        // depuis l'achat, « Relire les règles » revient à la dernière étape
         this.show(Math.max(this.index - 1, 0));
     }
 
@@ -79,9 +67,6 @@ export default class extends Controller {
         this.panelTargets.forEach((panel, i) => (panel.hidden = i !== index));
 
         const panel = this.panelTargets[index];
-
-        // filet de sécurité : si le formulaire n'a pas été préchargé, on le charge à l'arrivée
-        if (index === this.panelTargets.length - 1) this.preload();
 
         if (focus) {
             // le lecteur d'écran annonce le nouveau titre

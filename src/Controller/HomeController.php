@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Billetterie\AccesDirect;
 use App\Billetterie\Billetterie;
 use App\Billetterie\Commande;
 use App\Billetterie\Seance;
@@ -41,7 +42,7 @@ final class HomeController extends AbstractController
         $commande = new Commande();
 
         // Lien direct vers une séance : /?seance=wologuede-28#reservation
-        $seance = $this->billetterie->seances()[(string) $request->query->get('seance')] ?? null;
+        $seance = $this->billetterie->offres()[(string) $request->query->get('seance')] ?? null;
         if (null !== $seance && 1 === \count($seance->tarifsEnVente())) {
             $commande->billet = $seance->key.'|'.$seance->tarifsEnVente()[0]->id;
         }
@@ -60,12 +61,12 @@ final class HomeController extends AbstractController
             return $this->page($commande, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        $seances = $this->billetterie->seances();
-        if (!$commande->validate($seances)) {
+        $offres = $this->billetterie->offres();
+        if (!$commande->validate($offres)) {
             return $this->page($commande, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        $seance = $seances[$commande->seanceKey()];
+        $seance = $offres[$commande->seanceKey()];
         $tarif = $seance->tarif($commande->tarifId());
 
         $retour = $this->returnUrl();
@@ -98,6 +99,8 @@ final class HomeController extends AbstractController
             'order_id' => $paiement['order_id'],
             'seance' => $commande->seanceKey(),
             'email' => $commande->email,
+            // Gardé à part : la page de remerciement reste juste même si le direct est fini
+            'direct' => $seance instanceof AccesDirect,
             // Mesure d'audience et pixel Meta : aucune donnée sur l'acheteur
             'achat' => [
                 'currency' => 'XOF',
@@ -115,7 +118,9 @@ final class HomeController extends AbstractController
     public function merci(Request $request): Response
     {
         $derniere = $request->getSession()->get(self::SESSION_ORDER);
-        $seance = \is_array($derniere) ? ($this->billetterie->seances()[$derniere['seance'] ?? ''] ?? null) : null;
+        $offre = \is_array($derniere) ? ($this->billetterie->offres()[$derniere['seance'] ?? ''] ?? null) : null;
+        $direct = \is_array($derniere) && ($derniere['direct'] ?? false);
+        $seance = $offre instanceof Seance ? $offre : null;
 
         // pending/processing : paiement pas encore confirmé ; validated : billets émis ; cancelled : non abouti
         $statut = null;
@@ -129,7 +134,12 @@ final class HomeController extends AbstractController
 
         // Lieu de la séance réservée ; si la commande n'est pas retrouvée (autre appareil), ceux des séances à venir
         $lieux = [];
-        foreach (null !== $seance ? [$seance] : array_filter($this->billetterie->seances(), static fn (Seance $s): bool => $s->aVenir()) as $s) {
+        $reservees = match (true) {
+            $direct => [], // rien à rejoindre sur place
+            null !== $seance => [$seance],
+            default => array_filter($this->billetterie->seances(), static fn (Seance $s): bool => $s->aVenir()),
+        };
+        foreach ($reservees as $s) {
             if ('' !== $s->salle['maps']) {
                 $lieux[$s->salle['name']] = $s->salle['maps'];
             }
@@ -149,6 +159,8 @@ final class HomeController extends AbstractController
             'achat_pub' => $achatPub,
             'statut' => $statut,
             'seance' => $seance,
+            'acces_direct' => $direct,
+            'quand_direct' => $offre instanceof AccesDirect ? $offre->jour().' · '.$offre->direct->horaire() : null,
             'lieux' => $lieux,
             'email' => \is_array($derniere) ? ($derniere['email'] ?? null) : null,
             'relance' => \in_array($statut, ['pending', 'processing'], true) && $request->query->getInt('n') < 6,
@@ -223,8 +235,14 @@ final class HomeController extends AbstractController
         $seances = $this->billetterie->seances();
         $prochaine = $this->billetterie->prochaine();
         $directs = $this->programme->directsAVenir($now);
+        $acces = $this->billetterie->acces();
+        $accesEnVente = array_values(array_filter($acces, static fn (AccesDirect $a): bool => $a->onSale()));
         $enVente = array_filter($seances, static fn (Seance $s): bool => $s->onSale());
         $aVenir = array_filter($seances, static fn (Seance $s): bool => $s->aVenir());
+        // Plus de place en salle : l'accès au direct, seul billet restant, est présélectionné
+        if ('' === $commande->billet && [] === $enVente && 1 === \count($accesEnVente) && 1 === \count($accesEnVente[0]->tarifsEnVente())) {
+            $commande->billet = $accesEnVente[0]->key.'|'.$accesEnVente[0]->tarifsEnVente()[0]->id;
+        }
         $dates = static fn (array $liste): string => DateFr::liste(array_map(static fn (Seance $s): \DateTimeImmutable => $s->startsAt, $liste));
 
         $salles = [];
@@ -246,6 +264,10 @@ final class HomeController extends AbstractController
             'vedette' => $prochaine ?? (array_values($seances)[\count($seances) - 1] ?? null),
             'prochaine' => $prochaine,
             'en_vente' => [] !== $enVente,
+            // Accès aux directs, vendus par le même formulaire que les places
+            'acces' => $acces,
+            'acces_en_vente' => [] !== $accesEnVente,
+            'complet_partout' => [] !== $seances && [] === array_filter($seances, static fn (Seance $s): bool => !$s->soldOut()),
             'decompte' => $this->decompte($prochaine?->startsAt ?? $now),
             'commande' => $commande,
             'csrf_id' => self::CSRF_ID,

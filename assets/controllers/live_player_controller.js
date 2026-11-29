@@ -15,6 +15,11 @@ import { Controller } from '@hotwired/stimulus';
  *   celui qui a la main. Sinon la vidéo est retirée.
  * - Un filigrane avec le numéro du billet se déplace sur l'image, pour
  *   décourager les enregistrements partagés.
+ * - Fenêtre flottante (Document Picture-in-Picture) : elle charge la page réduite
+ *   au lecteur (?mini=1), filigrane et contrôles compris. L'image dans l'image
+ *   habituelle ne reprendrait que la vidéo, sans le filigrane : on ne s'en sert
+ *   pas. Pendant ce temps le lecteur de l'onglet est retiré ; à la fermeture de
+ *   la fenêtre, la page est rechargée.
  * - Habillage publicitaire : trois fois par diffusion, la vidéo se réduit et
  *   laisse voir l'image en L, sans interrompre la lecture. Pour un direct, le
  *   serveur donne les horaires ; pour une vidéo enregistrée, ils sont calculés
@@ -54,10 +59,10 @@ function loadYouTubeApi() {
 }
 
 export default class extends Controller {
-    static values = { fluxUrl: String, pingUrl: String, csrf: String, endsAt: String };
+    static values = { fluxUrl: String, pingUrl: String, csrf: String, endsAt: String, miniUrl: String };
     static targets = [
         'stage', 'frame', 'shield', 'watermark', 'gate', 'status', 'join', 'hint', 'bar',
-        'muteBtn', 'waves', 'volume', 'fsBtn', 'usedPanel', 'endedPanel',
+        'muteBtn', 'waves', 'volume', 'fsBtn', 'pipBtn', 'usedPanel', 'endedPanel', 'miniPanel',
     ];
 
     connect() {
@@ -71,6 +76,14 @@ export default class extends Controller {
         document.addEventListener('fullscreenchange', this.onFullscreenChange);
 
         if (!document.fullscreenEnabled) this.fsBtnTarget.hidden = true;
+        if (this.hasPipBtnTarget && 'documentPictureInPicture' in window) this.pipBtnTarget.hidden = false;
+
+        // On quitte la page : la fenêtre flottante se ferme avec elle, sans rechargement
+        this.onPageHide = () => (this.leaving = true);
+        window.addEventListener('pagehide', this.onPageHide);
+        // La taille du lecteur change : le filigrane doit rester entier sur l'image
+        this.onResize = () => this.moveWatermark();
+        window.addEventListener('resize', this.onResize);
 
         this.pingTimer = setInterval(() => this.ping(), PING_EVERY);
         this.moveTimer = setInterval(() => this.moveWatermark(), WATERMARK_EVERY);
@@ -95,6 +108,8 @@ export default class extends Controller {
         clearTimeout(this.hintTimer);
         this.stageTarget.removeEventListener('contextmenu', this.onContextMenu);
         document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+        window.removeEventListener('pagehide', this.onPageHide);
+        window.removeEventListener('resize', this.onResize);
         this.player?.destroy?.();
     }
 
@@ -213,6 +228,35 @@ export default class extends Controller {
         else this.stageTarget.requestFullscreen?.().catch(() => {});
     }
 
+    async openMini() {
+        if (this.stopped) return;
+        let mini;
+        try {
+            mini = await window.documentPictureInPicture.requestWindow({ width: 480, height: 270 });
+        } catch (e) {
+            return; // refusé par le navigateur : le direct continue ici
+        }
+
+        const frame = mini.document.createElement('iframe');
+        frame.src = this.miniUrlValue;
+        frame.title = 'Le direct';
+        frame.allow = 'autoplay; encrypted-media';
+        frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+        mini.document.body.style.cssText = 'margin:0;background:#000';
+        mini.document.body.append(frame);
+
+        mini.addEventListener('pagehide', () => {
+            if (!this.leaving) location.reload();
+        }, { once: true });
+        this.miniWindow = mini;
+        this.block('mini'); // un seul lecteur à la fois : pas de son en double
+    }
+
+    closeMini() {
+        if (this.miniWindow && !this.miniWindow.closed) this.miniWindow.close();
+        else location.reload();
+    }
+
     syncMuteIcon() {
         const muted = !this.player || this.player.isMuted() || Number(this.volumeTarget.value) === 0;
         this.wavesTarget.style.display = muted ? 'none' : '';
@@ -280,7 +324,7 @@ export default class extends Controller {
         if (this.hasWatermarkTarget) this.watermarkTarget.hidden = true;
         this.stageTarget.querySelectorAll('iframe, .live__frame').forEach((el) => el.remove());
 
-        (reason === 'used' ? this.usedPanelTarget : this.endedPanelTarget).hidden = false;
+        ({ used: this.usedPanelTarget, ended: this.endedPanelTarget, mini: this.miniPanelTarget })[reason].hidden = false;
     }
 
     post(url) {
@@ -386,9 +430,13 @@ export default class extends Controller {
 
     moveWatermark() {
         if (!this.hasWatermarkTarget) return; // filigrane désactivé dans l'administration
-        const top = 8 + Math.random() * 72;
-        const left = 4 + Math.random() * 62;
-        this.watermarkTarget.style.top = `${top}%`;
-        this.watermarkTarget.style.left = `${left}%`;
+        const mark = this.watermarkTarget;
+        const box = mark.parentElement;
+        // Plus grande position, en %, où le code tient encore en entier
+        const free = (total, size) => (total ? Math.max(0, 100 - (size / total) * 100) : 0);
+        const between = (min, max) => (max > min ? min + Math.random() * (max - min) : Math.max(0, max / 2));
+        // en bas, on laisse la place des commandes
+        mark.style.top = `${between(5, free(box.clientHeight, mark.offsetHeight) - 18)}%`;
+        mark.style.left = `${between(3, free(box.clientWidth, mark.offsetWidth) - 3)}%`;
     }
 }

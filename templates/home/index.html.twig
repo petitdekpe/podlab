@@ -81,7 +81,7 @@
         </nav>
     </header>
 
-    <main data-controller="booking">
+    <main data-controller="booking" data-action="steps:accepte@window->booking#choisirDirect">
         {# ---------- Premier écran : l'affiche à gauche, la billetterie à droite ---------- #}
         <section id="reservation" class="container top" data-controller="poster-fit"{% if affiche %} style="--poster-ratio: {{ (affiche.width / affiche.height)|round(4) }}"{% endif %}>
             <div class="top__poster" data-poster-fit-target="poster">
@@ -354,7 +354,7 @@
 
     {# ---------- Pop-up de chaque direct : validations puis achat ---------- #}
     {% for d in directs %}
-        {{ include('home/_direct.html.twig', { d: d, seance: d.evenement ? (seances[d.evenement.cle] ?? null) : null }) }}
+        {{ include('home/_direct.html.twig', { d: d, a: acces['direct-' ~ d.id] ?? null, seance: d.evenement ? (seances[d.evenement.cle] ?? null) : null }) }}
     {% endfor %}
 
     {# ---------- Footer ---------- #}

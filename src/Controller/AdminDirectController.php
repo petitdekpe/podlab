@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Billetterie\Billetterie;
 use App\Entity\Direct;
 use App\Entity\Evenement;
 use App\Live\LiveSettings;
@@ -30,6 +31,7 @@ final class AdminDirectController extends AbstractController
         private readonly TickAfrica $tickAfrica,
         private readonly LiveCodeRepository $codes,
         private readonly EntityManagerInterface $em,
+        private readonly Billetterie $billetterie,
     ) {
     }
 
@@ -44,6 +46,7 @@ final class AdminDirectController extends AbstractController
                 'd' => $d,
                 'phase' => $d->phase($now),
                 'stats' => $this->codes->stats($now->modify('-90 seconds'), $d),
+                'acces' => Direct::TERMINE === $d->phase($now) ? null : $this->billetterie->accesDirect($d),
             ], array_reverse($this->programme->tousDirects())),
         ]));
     }
@@ -128,7 +131,6 @@ final class AdminDirectController extends AbstractController
             'fin' => $direct->fin()->format('Y-m-d\TH:i'),
             'evenement' => (string) $direct->evenement?->getId(),
             'event' => $direct->tickafricaEventId,
-            'billetterie' => $direct->billetterieUrl,
             'accesOuvert' => $direct->accesOuvert,
             'filigrane' => $direct->filigrane,
             'publie' => $direct->publie,
@@ -137,7 +139,7 @@ final class AdminDirectController extends AbstractController
         ];
 
         if ($request->isMethod('POST')) {
-            foreach (['titre', 'youtube', 'ouverture', 'fin', 'evenement', 'event', 'billetterie', 'lancement', 'duree'] as $champ) {
+            foreach (['titre', 'youtube', 'ouverture', 'fin', 'evenement', 'event', 'lancement', 'duree'] as $champ) {
                 $form[$champ] = self::texte($request, $champ);
             }
             foreach (self::CASES as $champ) {
@@ -153,7 +155,6 @@ final class AdminDirectController extends AbstractController
                 $direct->setFenetre(DateFr::saisie($form['ouverture']), DateFr::saisie($form['fin']));
                 $direct->evenement = $this->em->find(Evenement::class, (int) $form['evenement']);
                 $direct->tickafricaEventId = LiveSettings::normalizeUuid($form['event']);
-                $direct->billetterieUrl = $form['billetterie'];
                 $direct->habillageDuree = (int) $form['duree'];
                 foreach (self::CASES as $champ) {
                     $direct->$champ = $form[$champ];
@@ -188,9 +189,6 @@ final class AdminDirectController extends AbstractController
         }
         if ('' !== $form['youtube'] && '' === LiveSettings::extractVideoId($form['youtube'])) {
             $erreurs[] = 'Le lien ou l\'identifiant YouTube n\'est pas reconnu (attendu : lien youtube.com/watch?v=…, youtu.be/… ou identifiant de 11 caractères).';
-        }
-        if ('' !== $form['billetterie'] && ('' === LiveSettings::normalizeEmbedUrl($form['billetterie']) || mb_strlen($form['billetterie']) > 500)) {
-            $erreurs[] = 'Le lien de la billetterie du direct doit être une adresse complète commençant par https:// (500 caractères au plus).';
         }
         if ('' !== $form['event'] && '' === LiveSettings::normalizeUuid($form['event'])) {
             $erreurs[] = 'L\'identifiant de l\'événement Tick Africa doit être un UUID (ex. 9a8b7c6d-5e4f-3a2b-1c0d-9e8f7a6b5c4d).';

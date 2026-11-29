@@ -117,26 +117,6 @@ final class LiveSettings implements ResetInterface
         return preg_match('/^[0-9]{10,20}$/D', $value) ? $value : '';
     }
 
-    /**
-     * N'accepte qu'un lien https. Pour Tickafrica, la couleur principale du site
-     * est ajoutée si elle n'est pas déjà dans le lien. Retourne '' si invalide.
-     */
-    public static function normalizeEmbedUrl(string $url): string
-    {
-        $url = trim($url);
-        $parts = parse_url($url);
-
-        if ('' === $url || false === $parts || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-            return '';
-        }
-
-        $host = strtolower($parts['host']);
-        if (('tick.africa' === $host || str_ends_with($host, '.tick.africa')) && !str_contains($parts['query'] ?? '', 'primary=')) {
-            $url .= (isset($parts['query']) ? '&' : '?').'primary=F5B82E';
-        }
-
-        return $url;
-    }
 
     public static function normalizeUuid(string $value): string
     {

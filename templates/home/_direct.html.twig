@@ -1,8 +1,10 @@
-{# Pop-up d'un direct : annonce, trois étapes de validation, puis achat. Variables :
+{# Pop-up d'un direct : annonce puis trois étapes de validation. L'achat se fait
+   dans le formulaire de billetterie, où la dernière étape ramène. Variables :
    d (App\Entity\Direct), seance (App\Billetterie\Seance de la séance diffusée, ou null),
-   en_vente et dates_en_vente (séances en salle).
+   a (App\Billetterie\AccesDirect), en_vente et dates_en_vente (séances en salle).
    S'ouvre à chaque clic sur un bouton data-open-modal="{{ d.fenetre }}".
-   Parcours : annonce → 1. principe → 2. règles → 3. engagement → achat (formulaire Tickafrica). #}
+   Parcours : annonce → 1. principe → 2. règles → 3. engagement → formulaire. #}
+{% set tarif = a and a.onSale ? a.tarifsEnVente|first : null %}
 {% set complete = seance and seance.soldOut %}
 {% set quand = d.jour|lower ~ ' ' ~ d.debutAffiche|date('Y', 'Africa/Porto-Novo') %}
 <dialog
@@ -25,7 +27,7 @@
             <p class="eyebrow">{{ d.jour }}{% if seance %} · {{ seance.salle.name }}{% endif %}</p>
             <h2 id="{{ d.fenetre }}-title" class="modal__title" tabindex="-1">{{ complete ? 'La séance du ' ~ d.date ~ ' est complète' : 'Suivez le direct du ' ~ d.date }}</h2>
             <p class="modal__text">
-                {{ complete ? 'Mais vous pouvez la vivre' : 'Vivez-le' }} en direct, depuis chez vous&nbsp;: {% if d.billetterie %}<strong>l'accès au direct est en vente</strong>, {% endif %}le {{ quand }}, <strong>{{ seance ? 'aux mêmes heures que la projection (' ~ d.horaire ~ ', heure du Bénin)' : d.horaire ~ ' (heure du Bénin)' }}</strong>.
+                {{ complete ? 'Mais vous pouvez la vivre' : 'Vivez-le' }} en direct, depuis chez vous&nbsp;: {% if tarif %}<strong>l'accès au direct est en vente</strong>, {% endif %}le {{ quand }}, <strong>{{ seance ? 'aux mêmes heures que la projection (' ~ d.horaire ~ ', heure du Bénin)' : d.horaire ~ ' (heure du Bénin)' }}</strong>.
             </p>
             <p class="modal__text">Avant d'acheter, prenez une minute pour comprendre comment fonctionne le direct&nbsp;: trois courtes étapes.</p>
             {% if en_vente %}
@@ -93,33 +95,13 @@
             </label>
             <div class="step__actions">
                 <button type="button" class="btn btn--quiet" data-action="steps#back">Retour</button>
-                <button type="button" class="btn btn--primary" data-steps-target="next" data-action="steps#next" disabled>Valider et passer à l'achat</button>
+                {% if tarif %}
+                    <button type="button" class="btn btn--primary" data-steps-target="next" data-action="steps#finish" data-steps-billet-param="{{ a.key }}|{{ tarif.id }}" disabled>Valider et choisir mon accès</button>
+                {% endif %}
             </div>
-        </section>
-
-        {# ===== Achat ===== #}
-        <section class="step" data-steps-target="panel" hidden>
-            <p class="eyebrow">Paiement · {{ d.jour|lower }}, {{ d.horaire }}</p>
-            <h2 class="modal__title modal__title--compact" tabindex="-1">Achetez votre accès au direct</h2>
-
-            {% if d.billetterie %}
-                <div class="modal__embed" data-controller="tickafrica">
-                    <iframe
-                        data-lazy-src="{{ d.billetterie }}"
-                        title="Billetterie des accès au direct"
-                        class="modal__iframe"
-                        height="120"
-                        data-tickafrica-target="frame"
-                    ></iframe>
-                </div>
-                <p class="modal__note">Votre code d'accès au direct vous est envoyé avec votre billet. Le jour J, saisissez-le sur <a href="{{ path('app_live') }}">la page du direct</a> : un code ne fonctionne que sur un appareil à la fois.</p>
-            {% else %}
-                <p class="modal__soon">La billetterie des accès au direct ouvre très bientôt. Revenez sur cette page ou suivez Podlab et Bénin Bouge pour l'annonce.</p>
+            {% if not tarif %}
+                <p class="modal__soon">{{ a and a.soldOut ? 'Les accès au direct sont sold out.' : 'La vente des accès au direct n\'est pas ouverte pour le moment.' }}</p>
             {% endif %}
-
-            <div class="step__actions">
-                <button type="button" class="btn btn--quiet" data-action="steps#back">Relire les règles</button>
-            </div>
         </section>
     </div>
 </dialog>

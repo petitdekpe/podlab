@@ -21,8 +21,8 @@
         <div class="live__panel thanks__panel">
             {% if statut == 'validated' %}
                 <p class="eyebrow">Paiement confirmé</p>
-                <h1 class="live__panel-title">Merci, votre place est réservée&nbsp;!</h1>
-                <p class="live__panel-text">Vos billets ont été envoyés{% if email %} à <strong>{{ email }}</strong>{% endif %}. Pensez à vérifier vos spams. Montrez-les à l'entrée, sur votre téléphone ou imprimés.</p>
+                <h1 class="live__panel-title">Merci, votre {{ acces_direct ? 'accès au direct' : 'place' }} est réservé{{ acces_direct ? '' : 'e' }}&nbsp;!</h1>
+                <p class="live__panel-text">Vos billets ont été envoyés{% if email %} à <strong>{{ email }}</strong>{% endif %}. Pensez à vérifier vos spams. {% if acces_direct %}Votre code d'accès au direct est avec votre billet&nbsp;: saisissez-le sur la page du direct, sur un seul appareil à la fois.{% else %}Montrez-les à l'entrée, sur votre téléphone ou imprimés.{% endif %}</p>
             {% elseif statut in ['pending', 'processing'] %}
                 <p class="eyebrow">Paiement en cours de confirmation</p>
                 <h1 class="live__panel-title">Encore quelques secondes…</h1>
@@ -30,13 +30,16 @@
             {% elseif statut in ['cancelled', 'refunded'] %}
                 <p class="eyebrow">Paiement non abouti</p>
                 <h1 class="live__panel-title">Votre paiement n'est pas passé</h1>
-                <p class="live__panel-text">Vous n'avez pas été débité. Vous pouvez recommencer votre réservation&nbsp;: les places ne sont pas bloquées.</p>
+                <p class="live__panel-text">Vous n'avez pas été débité. Vous pouvez recommencer votre réservation.</p>
             {% else %}
                 <p class="eyebrow">Réservation</p>
                 <h1 class="live__panel-title">Merci pour votre réservation&nbsp;!</h1>
                 <p class="live__panel-text">Dès que votre paiement est confirmé, Tick Africa vous envoie vos billets par e-mail{% if email %} à <strong>{{ email }}</strong>{% endif %}. Si rien n'arrive d'ici quelques minutes, vérifiez vos spams puis écrivez-nous.</p>
             {% endif %}
 
+            {% if quand_direct %}
+                <p class="thanks__seance">{{ quand_direct }} · en ligne<br><span>Heure du Bénin</span></p>
+            {% endif %}
             {% if seance %}
                 <p class="thanks__seance">{{ seance.jour }} · {{ seance.heure }} · {{ seance.salle.name }}<br><span>{{ [seance.salle.sub, seance.salle.address]|filter(v => v)|join(', ') }}</span></p>
                 {% set portes = seance.evenement.portes %}
@@ -49,6 +52,8 @@
             <div class="thanks__actions">
                 {% if statut in ['cancelled', 'refunded'] %}
                     <a href="{{ path('app_home') }}#reservation" data-turbo="false" class="btn btn--primary">Recommencer ma réservation</a>
+                {% elseif acces_direct %}
+                    <a href="{{ path('app_live') }}" data-turbo="false" class="btn btn--primary">Aller sur la page du direct</a>
                 {% else %}
                     {# Ils viennent du site : plutôt que d'y retourner, on leur montre où aller #}
                     {% for nom, recherche in lieux %}

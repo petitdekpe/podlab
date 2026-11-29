@@ -27,6 +27,7 @@ final class AdminProgrammeTest extends WebTestCase
     private const EVENT_DIRECT = '22222222-2222-4222-8222-222222222222';
     private const AUTRE_EVENT_DIRECT = '33333333-3333-4333-8333-333333333333';
     private const TARIF = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    private const TARIF_DIRECT = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
     private KernelBrowser $client;
     private string $code;
@@ -63,6 +64,10 @@ final class AdminProgrammeTest extends WebTestCase
                 str_ends_with($url, '/events/'.self::EVENT) => ['id' => self::EVENT, 'name' => 'Soirée', 'is_on_sale' => true, 'sellable_via_api' => true, 'products' => [
                     ['id' => self::TARIF, 'name' => 'Billet', 'type' => 'ticket', 'price' => '5000', 'available_quantity' => 40, 'is_available' => true],
                 ]],
+                str_ends_with($url, '/events/'.self::EVENT_DIRECT) => ['id' => self::EVENT_DIRECT, 'name' => 'Stream', 'is_on_sale' => true, 'sellable_via_api' => true, 'products' => [
+                    ['id' => self::TARIF_DIRECT, 'name' => 'Accès Stream', 'type' => 'ticket', 'price' => '5000.00', 'available_quantity' => 48, 'is_available' => true],
+                ]],
+                str_ends_with($url, '/orders') => ['order_id' => 'pay-1', 'payment_url' => 'https://checkout.fedapay.com/'.$corps['event_id']],
                 default => [],
             }]));
         }));
@@ -177,7 +182,7 @@ final class AdminProgrammeTest extends WebTestCase
         // Formulaire prérempli d'après la séance
         $this->client->request('GET', '/admin/directs/nouveau?evenement='.$e->getId());
         self::assertInputValueSame('ouverture', '2030-06-15T19:30');
-        $this->client->submitForm('Enregistrer', ['youtube' => 'https://youtu.be/abcdefghijk', 'event' => self::EVENT_DIRECT, 'billetterie' => 'https://tick.africa/embed/direct']);
+        $this->client->submitForm('Enregistrer', ['youtube' => 'https://youtu.be/abcdefghijk', 'event' => self::EVENT_DIRECT]);
         self::assertResponseRedirects('/admin/directs');
         $d = $this->direct();
         self::assertSame(['abcdefghijk', $e->getId()], [$d->youtube, $d->evenement->getId()]);
@@ -186,7 +191,12 @@ final class AdminProgrammeTest extends WebTestCase
         self::assertCount(1, $crawler->filter('.dial__live[data-open-modal="'.$d->fenetre().'"]'));
         self::assertSelectorTextContains('dialog[data-modal-id-value="'.$d->fenetre().'"] .modal__title', 'Suivez le direct du 15 juin');
         self::assertStringNotContainsString('abcdefghijk', (string) $this->client->getResponse()->getContent());
-        self::assertStringStartsWith('https://tick.africa/embed/direct', $crawler->filter('dialog iframe')->attr('data-lazy-src'));
+        // L'accès se vend dans le formulaire, sans formulaire intégré
+        self::assertSelectorNotExists('iframe');
+        self::assertSame('48 accès restants', trim($crawler->filter('form.order .dial--direct .dial__seats')->text()));
+        self::assertSame('direct-'.$d->getId().'|'.self::TARIF_DIRECT, $crawler->filter('dialog [data-action="steps#finish"]')->attr('data-steps-billet-param'));
+        $this->client->request('GET', '/admin/directs');
+        self::assertSelectorTextContains('.adm-card', 'Accès en vente');
 
         // Séance supprimée : le direct reste, seul
         $this->client->request('GET', '/admin/evenements');
@@ -194,6 +204,47 @@ final class AdminProgrammeTest extends WebTestCase
         self::assertNull($this->direct()->evenement);
         $this->client->request('GET', '/');
         self::assertSelectorExists('.hero__cta [data-open-modal]');
+    }
+
+    public function testWhenTheVenuesAreSoldOutTheDirectIsSoldByTheSameForm(): void
+    {
+        $this->connexion();
+        $this->ajouterEvenement(['event' => self::EVENT, 'complet' => '1']);
+        $this->client->request('GET', '/admin/directs/nouveau?evenement='.$this->evenement()->getId());
+        $this->client->submitForm('Enregistrer', ['event' => self::EVENT_DIRECT]);
+        $billet = 'direct-'.$this->direct()->getId().'|'.self::TARIF_DIRECT;
+
+        // Complet en salle : plus d'annonce d'ouverture, l'accès au direct est présélectionné
+        $crawler = $this->client->request('GET', '/');
+        self::assertSelectorTextContains('.order__soon', 'sold out');
+        self::assertStringNotContainsString('ouvre très bientôt', (string) $this->client->getResponse()->getContent());
+        self::assertSame($billet, $crawler->filter('input[name="billet"][checked]')->attr('value'));
+
+        $saisie = ['billet' => $billet, 'quantite' => '1', 'prenom' => 'Awa', 'nom' => 'Diallo', 'email' => 'awa@example.com', 'telephone' => '0166617878'];
+
+        // Sans accepter les règles : refusé
+        $this->client->submit($crawler->filter('form.order')->form($saisie));
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.order__rules .order__error', 'Cochez');
+
+        $form = $this->client->getCrawler()->filter('form.order')->form($saisie);
+        $form['regles_direct']->tick();
+        $this->client->submit($form);
+        self::assertResponseRedirects('https://checkout.fedapay.com/'.self::EVENT_DIRECT, 303);
+
+        $this->client->request('GET', '/billetterie/merci');
+        self::assertSelectorExists('.thanks__actions a[href="/live"]');
+        self::assertSelectorNotExists('.thanks__actions a[href^="https://www.google.com/maps"]');
+    }
+
+    public function testNothingOnSaleAndSoldOutIsNotAnnouncedAsComingSoon(): void
+    {
+        $this->connexion();
+        $this->ajouterEvenement(['event' => self::EVENT, 'complet' => '1']);
+
+        $this->client->request('GET', '/');
+        self::assertSelectorTextContains('.order__soon', 'sold out');
+        self::assertSelectorNotExists('.order__details');
     }
 
     public function testOverlappingDirectsAreRefusedUnlessHidden(): void
@@ -424,6 +475,14 @@ final class AdminProgrammeTest extends WebTestCase
         $this->saisirCode('D1xxxx');
         $csrf = $this->client->getCrawler()->filter('[data-controller="live-player"]')->attr('data-live-player-csrf-value');
         self::assertSelectorExists('.live__habillage');
+        self::assertSelectorExists('[data-live-player-target="pipBtn"]');
+        self::assertSelectorExists('.live__watermark');
+
+        // Fenêtre flottante : le lecteur seul, avec le même billet à l'écran
+        $this->client->request('GET', '/live?mini=1');
+        self::assertSelectorExists('.live--mini [data-controller="live-player"]');
+        self::assertSelectorTextContains('.live__watermark', 'Billet D1xxxx');
+        self::assertSelectorNotExists('.site-header, [data-live-player-target="pipBtn"]');
 
         foreach (['/live/flux', '/live/ping'] as $url) {
             $this->client->request('POST', $url, server: ['HTTP_X_CSRF_TOKEN' => $csrf]);

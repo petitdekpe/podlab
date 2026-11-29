@@ -6,9 +6,12 @@
     <meta name="robots" content="noindex, nofollow">
 {% endblock %}
 
+{# ?mini=1 : le lecteur seul, affiché dans la fenêtre flottante (avec son filigrane) #}
+{% set mini = mini|default(false) %}
 {% set heure_ouverture = opens_at is defined ? opens_at|date("H\\hi", 'Africa/Porto-Novo') : '' %}
 
 {% block body %}
+    {% if not mini %}
     <header class="container site-header">
         <a href="{{ path('app_home') }}" data-turbo="false" class="brand" aria-label="Podlab × Bénin Bouge, retour au site">
             <img src="{{ asset('images/logo-podlab.jpg') }}" alt="Podlab" class="brand__podlab">
@@ -22,8 +25,9 @@
             </form>
         {% endif %}
     </header>
+    {% endif %}
 
-    <main class="container live">
+    <main class="container live{{ mini ? ' live--mini' }}">
         <p class="eyebrow">Édition spéciale en direct</p>
         <h1 class="live__title">{{ title ?: 'Le direct' }}</h1>
 
@@ -86,7 +90,8 @@
                  data-live-player-flux-url-value="{{ path('app_live_flux') }}"
                  data-live-player-ping-url-value="{{ path('app_live_ping') }}"
                  data-live-player-csrf-value="{{ csrf_token('live') }}"
-                 data-live-player-ends-at-value="{{ ends_at|date('c') }}">
+                 data-live-player-ends-at-value="{{ ends_at|date('c') }}"
+                 data-live-player-mini-url-value="{{ path('app_live', { mini: 1 }) }}">
                 <div class="live__stage" data-live-player-target="stage">
                     {# Image 16:9 : l'habillage publicitaire derrière, la vidéo devant, réduite pendant un passage #}
                     <div class="live__canvas">
@@ -106,6 +111,12 @@
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path data-live-player-target="waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
                                 </button>
                                 <input type="range" min="0" max="100" value="100" class="live__volume" data-live-player-target="volume" data-action="input->live-player#setVolume" aria-label="Volume">
+                                {% if not mini %}
+                                    {# Affiché par le JS si le navigateur sait ouvrir une fenêtre flottante gardant le filigrane #}
+                                    <button type="button" class="live__icon" data-live-player-target="pipBtn" data-action="live-player#openMini" aria-label="Fenêtre flottante" title="Fenêtre flottante" hidden>
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></svg>
+                                    </button>
+                                {% endif %}
                                 <button type="button" class="live__icon" data-live-player-target="fsBtn" data-action="live-player#toggleFullscreen" aria-label="Plein écran">
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
                                 </button>
@@ -131,6 +142,11 @@
                             <input type="hidden" name="_token" value="{{ csrf_token('live') }}">
                             <button type="submit" class="btn btn--primary">Reprendre ici</button>
                         </form>
+                    </div>
+                    <div class="live__blocked" data-live-player-target="miniPanel" hidden>
+                        <p class="live__panel-title">Le direct est dans la fenêtre flottante</p>
+                        <p class="live__panel-text">Vous pouvez changer d'onglet ou d'application, elle reste au premier plan.</p>
+                        <button type="button" class="btn btn--primary" data-action="live-player#closeMini">Revenir ici</button>
                     </div>
                     <div class="live__blocked" data-live-player-target="endedPanel" hidden>
                         <p class="live__panel-title">La diffusion est terminée</p>
@@ -168,4 +184,4 @@
     </main>
 {% endblock %}
 
-{% block analytics %}{{ include('_analytics.html.twig') }}{% endblock %}
+{% block analytics %}{% if not mini|default(false) %}{{ include('_analytics.html.twig') }}{% endif %}{% endblock %}

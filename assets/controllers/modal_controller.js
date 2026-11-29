@@ -9,7 +9,6 @@ import { Controller } from '@hotwired/stimulus';
  *   l'arrivée sur la page. data-modal-once-key-value="<clé>" limite cette
  *   ouverture automatique à une fois par visite (onglet) : un rechargement ou
  *   un retour sur la page ne la rouvre pas. Les boutons, eux, l'ouvrent toujours.
- * - Les iframes marquées data-src ne sont chargées qu'à la première ouverture.
  * - Échap ou un clic à l'extérieur la ferme, et le focus revient sur le
  *   bouton d'origine.
  *
@@ -46,11 +45,6 @@ export default class extends Controller {
 
     open() {
         if (this.element.open) return;
-
-        this.element.querySelectorAll('iframe[data-src]').forEach((frame) => {
-            frame.src = frame.dataset.src;
-            frame.removeAttribute('data-src');
-        });
 
         this.element.showModal();
         document.documentElement.classList.add('is-modal-open');

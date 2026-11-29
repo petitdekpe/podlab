@@ -70,6 +70,8 @@ final class LiveController extends AbstractController
             'enregistree' => $direct->enregistree,
             'watermark' => $viewer['super'] ? 'Superadmin' : ($direct->filigrane && $viewer['code'] ? 'Billet '.$viewer['code']->getCode() : null),
             'is_super' => $viewer['super'],
+            // Page réduite au lecteur, chargée dans la fenêtre flottante
+            'mini' => $request->query->getBoolean('mini'),
         ]));
     }
 

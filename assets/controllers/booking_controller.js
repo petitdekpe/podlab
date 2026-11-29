@@ -9,10 +9,12 @@ import { track } from '../tracking.js';
  * - La quantité est bornée par les places restantes du billet choisi.
  * - Le total est recalculé à chaque changement (le prix final reste celui de Tick Africa).
  *   Avec un code promo, il est annoncé « avant remise » : seul Tick Africa la calcule.
+ * - L'accès au direct se paie par ce même formulaire : ses règles sont alors à cocher.
+ *   La fenêtre d'explication du direct y ramène (événement « steps:accepte »).
  * - Un seul envoi : le bouton est désactivé pendant l'ouverture du paiement.
  */
 export default class extends Controller {
-    static targets = ['form', 'quantity', 'total', 'totalLabel', 'promo', 'submit', 'details'];
+    static targets = ['form', 'quantity', 'total', 'totalLabel', 'promo', 'submit', 'details', 'quantityLegend', 'rules', 'rulesCheck'];
 
     connect() {
         // Places et coordonnées n'apparaissent qu'une fois la séance choisie
@@ -22,11 +24,28 @@ export default class extends Controller {
     }
 
     pick(event) {
-        if (!this.hasFormTarget) return;
-        const radio = this.formTarget.querySelector(`input[name="billet"][value="${CSS.escape(event.params.billet)}"]`);
-        if (!radio || radio.disabled) return;
+        const radio = this.radio(event.params.billet);
+        if (!radio) return;
 
         event.preventDefault();
+        this.choose(radio);
+    }
+
+    // Règles acceptées dans la fenêtre du direct : on choisit l'accès et on revient au formulaire
+    choisirDirect(event) {
+        const radio = this.radio(event.detail.billet);
+        if (!radio) return;
+
+        if (this.hasRulesCheckTarget) this.rulesCheckTarget.checked = true;
+        this.choose(radio);
+    }
+
+    radio(billet) {
+        const radio = this.hasFormTarget ? this.formTarget.querySelector(`input[name="billet"][value="${CSS.escape(billet)}"]`) : null;
+        return radio && !radio.disabled ? radio : null;
+    }
+
+    choose(radio) {
         radio.checked = true;
         this.update();
         document.getElementById('reservation')?.scrollIntoView({ behavior: this.motion(), block: 'start' });
@@ -57,6 +76,12 @@ export default class extends Controller {
         if (selected && selected !== this.choice) {
             this.choice = selected;
             track('select_item', { items: [this.item(selected, 1)] });
+        }
+        const direct = Boolean(selected?.dataset.direct);
+        if (this.hasQuantityLegendTarget) this.quantityLegendTarget.textContent = direct ? 'Nombre d\'accès' : 'Places';
+        if (this.hasRulesTarget) {
+            this.rulesTarget.hidden = !direct;
+            this.rulesCheckTarget.required = direct;
         }
         const max = selected ? Number(selected.dataset.max) || 1 : 10;
         this.quantityTarget.max = max;

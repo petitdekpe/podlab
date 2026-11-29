@@ -29,6 +29,8 @@ final class Billetterie implements ResetInterface
 
     /** @var array<string, Seance>|null */
     private ?array $seances = null;
+    /** @var array<string, AccesDirect>|null */
+    private ?array $acces = null;
 
     public function __construct(
         private readonly TickAfrica $tickAfrica,
@@ -64,9 +66,51 @@ final class Billetterie implements ResetInterface
         return $this->seances;
     }
 
+    /**
+     * Les accès aux directs à venir ou en cours (vendus jusqu'à la fin du direct),
+     * indexés par clé.
+     *
+     * @return array<string, AccesDirect>
+     */
+    public function acces(): array
+    {
+        if (null !== $this->acces) {
+            return $this->acces;
+        }
+
+        $this->acces = [];
+        foreach ($this->programme->directsAVenir() as $direct) {
+            $acces = $this->accesDirect($direct);
+            $this->acces[$acces->key] = $acces;
+        }
+
+        return $this->acces;
+    }
+
+    /**
+     * Tout ce que le formulaire de réservation vend : séances en salle et accès aux directs.
+     *
+     * @return array<string, Seance|AccesDirect>
+     */
+    public function offres(): array
+    {
+        return $this->seances() + $this->acces();
+    }
+
+    /** État de la vente d'un direct, même masqué (pour l'administration). */
+    public function accesDirect(Direct $direct): AccesDirect
+    {
+        if (Direct::TERMINE === $direct->phase()) {
+            return new AccesDirect($direct, Seance::PASSEE, reason: 'passee');
+        }
+        [$status, $reason, $tarifs] = $this->vente($direct->tickafricaEventId, []);
+
+        return new AccesDirect($direct, $status, $tarifs, $reason);
+    }
+
     public function reset(): void
     {
-        $this->seances = null;
+        $this->seances = $this->acces = null;
     }
 
     /** État d'un évènement, même masqué (pour l'administration). */
@@ -99,7 +143,7 @@ final class Billetterie implements ResetInterface
      */
     public function commander(Commande $commande, string $returnUrl): array
     {
-        $seance = $this->seances()[$commande->seanceKey()];
+        $seance = $this->offres()[$commande->seanceKey()];
         $data = $this->tickAfrica->createOrder($commande->toOrder($seance, $returnUrl), $commande->idempotencyKey);
 
         $url = (string) ($data['payment_url'] ?? '');
@@ -198,8 +242,6 @@ final class Billetterie implements ResetInterface
 
     private function build(Evenement $evenement, ?Direct $direct): Seance
     {
-        $eventId = $evenement->tickafricaEventId;
-        $productIds = $evenement->tarifs();
         $seance = static fn (string $status, string $reason): Seance => new Seance($evenement, $status, direct: $direct, reason: $reason);
 
         if ($evenement->complet) {
@@ -208,16 +250,30 @@ final class Billetterie implements ResetInterface
         if ($evenement->debut() <= new \DateTimeImmutable()) {
             return $seance(Seance::PASSEE, 'passee');
         }
+        [$status, $reason, $tarifs, $stale, $nom] = $this->vente($evenement->tickafricaEventId, $evenement->tarifs());
+
+        return new Seance($evenement, $status, $tarifs, $direct, $stale, $reason, $nom);
+    }
+
+    /**
+     * Ce que Tick Africa permet de vendre sur un événement.
+     *
+     * @param list<string> $productIds billets retenus ; vide : toutes les places
+     *
+     * @return array{0: string, 1: string, 2: list<Tarif>, 3: bool, 4: string} [état, raison, tarifs, relevé ancien, nom chez Tick Africa]
+     */
+    private function vente(string $eventId, array $productIds): array
+    {
         if ('' === $eventId || !$this->tickAfrica->isConfigured()) {
-            return $seance(Seance::INDISPONIBLE, '' === $eventId ? 'non_reliee' : 'sans_cle');
+            return [Seance::INDISPONIBLE, '' === $eventId ? 'non_reliee' : 'sans_cle', [], false, ''];
         }
 
         [$event, $stale, $notFound] = $this->event($eventId);
         if ($notFound) {
-            return $seance(Seance::FERMEE, 'introuvable');
+            return [Seance::FERMEE, 'introuvable', [], false, ''];
         }
         if (null === $event) {
-            return $seance(Seance::INDISPONIBLE, 'injoignable');
+            return [Seance::INDISPONIBLE, 'injoignable', [], false, ''];
         }
 
         $products = array_values(array_filter(\is_array($event['products'] ?? null) ? $event['products'] : [], 'is_array'));
@@ -240,7 +296,7 @@ final class Billetterie implements ResetInterface
             default => [Seance::EN_VENTE, ''],
         };
 
-        return new Seance($evenement, $status, $tarifs, $direct, $stale, $reason, (string) ($event['name'] ?? ''));
+        return [$status, $reason, $tarifs, $stale, (string) ($event['name'] ?? '')];
     }
 
     /**

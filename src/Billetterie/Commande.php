@@ -27,6 +27,8 @@ final class Commande
         public string $idempotencyKey = '',
         /** Facultatif ; Tick Africa le vérifie et calcule la remise */
         public string $promoCode = '',
+        /** Accès à un direct : l'acheteur a accepté ses règles (pas de capture ni de diffusion) */
+        public bool $reglesAcceptees = false,
     ) {
         if ('' === $this->idempotencyKey) {
             $this->idempotencyKey = self::newKey();
@@ -47,6 +49,7 @@ final class Commande
             self::clean((string) $r->get('telephone', ''), 30),
             preg_match('/^[0-9a-f-]{36}$/', $key) ? $key : '',
             self::clean((string) $r->get('code_promo', ''), 50),
+            '1' === $r->get('regles_direct'),
         );
     }
 
@@ -63,12 +66,12 @@ final class Commande
     /**
      * Contrôle la saisie au regard des séances en vente. Remplit $errors.
      *
-     * @param array<string, Seance> $seances
+     * @param array<string, Seance|AccesDirect> $offres
      */
-    public function validate(array $seances): bool
+    public function validate(array $offres): bool
     {
         $this->errors = [];
-        $seance = $seances[$this->seanceKey()] ?? null;
+        $seance = $offres[$this->seanceKey()] ?? null;
         $tarif = $seance?->tarif($this->tarifId());
 
         if (null === $seance || null === $tarif) {
@@ -81,6 +84,9 @@ final class Commande
                 : sprintf('De 1 à %d billets par commande.', self::MAX_QUANTITY);
         }
 
+        if ($seance instanceof AccesDirect && !$this->reglesAcceptees) {
+            $this->errors['regles_direct'] = 'Cochez cette case pour acheter un accès au direct.';
+        }
         if ('' === $this->firstName) {
             $this->errors['prenom'] = 'Indiquez votre prénom.';
         }
@@ -102,7 +108,7 @@ final class Commande
      *
      * @return array<string, mixed>
      */
-    public function toOrder(Seance $seance, string $returnUrl): array
+    public function toOrder(Seance|AccesDirect $seance, string $returnUrl): array
     {
         $order = [
             'event_id' => $seance->eventId,

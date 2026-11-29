@@ -57,7 +57,7 @@ class Direct
     #[ORM\Column(length: 36)]
     public string $tickafricaEventId = '';
 
-    /** Formulaire d'achat Tick Africa affiché dans la fenêtre de l'accueil */
+    /** Ancien lien d'intégration Tick Africa, plus utilisé : les accès se vendent par l'API */
     #[ORM\Column(length: 500)]
     public string $billetterieUrl = '';
 
@@ -198,12 +198,6 @@ class Direct
     public function date(): string
     {
         return DateFr::date($this->debutAffiche());
-    }
-
-    /** Lien d'achat utilisable dans la page, ou ''. */
-    public function billetterie(): string
-    {
-        return LiveSettings::normalizeEmbedUrl($this->billetterieUrl);
     }
 
     /** Nom de la fenêtre d'achat sur l'accueil */

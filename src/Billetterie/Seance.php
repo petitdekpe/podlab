@@ -12,6 +12,8 @@ use App\Site\DateFr;
  */
 final class Seance
 {
+    use Vendable;
+
     public const EN_VENTE = 'en_vente';
     public const COMPLET = 'complet';
     public const PASSEE = 'passee';
@@ -107,33 +109,6 @@ final class Seance
     public function aVenir(): bool
     {
         return $this->startsAt > new \DateTimeImmutable();
-    }
-
-    public function onSale(): bool
-    {
-        return self::EN_VENTE === $this->status;
-    }
-
-    public function soldOut(): bool
-    {
-        return self::COMPLET === $this->status;
-    }
-
-    public function tarif(string $id): ?Tarif
-    {
-        foreach ($this->tarifs as $tarif) {
-            if ($tarif->id === $id) {
-                return $tarif;
-            }
-        }
-
-        return null;
-    }
-
-    /** @return list<Tarif> */
-    public function tarifsEnVente(): array
-    {
-        return array_values(array_filter($this->tarifs, static fn (Tarif $t): bool => $t->available));
     }
 
     /**

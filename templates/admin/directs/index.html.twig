@@ -26,7 +26,12 @@
             {% if l.phase != 'termine' %}
                 {% if not d.youtube %}<p class="adm-alert adm-alert--error">Aucune vidéo YouTube.</p>{% endif %}
                 {% if not d.tickafricaEventId %}<p class="adm-alert adm-alert--error">Aucun événement Tick Africa : aucun nouveau billet ne peut être validé.</p>{% endif %}
-                {% if not d.billetterie %}<p class="adm-alert adm-alert--error">Aucun lien d'achat : le site annonce une billetterie à venir.</p>{% endif %}
+                {% set a = l.acces %}
+                {% if a.onSale %}
+                    <p class="adm-muted">Accès en vente sur l'accueil{% for t in a.tarifsEnVente %} · {{ t.name }} {{ t.price|number_format(0, ',', ' ') }}&nbsp;F{% if t.remaining is not null %} ({{ t.remaining }} restants){% endif %}{% endfor %}</p>
+                {% else %}
+                    <p class="adm-alert adm-alert--error">Accès non vendus sur l'accueil. {{ constant('App\\Billetterie\\Seance::REASONS')[a.reason] ?? '' }}</p>
+                {% endif %}
             {% endif %}
             <div class="adm-actions">
                 <a class="adm-btn adm-btn--small" href="{{ path('app_admin_direct', {id: d.id}) }}">Configurer</a>
