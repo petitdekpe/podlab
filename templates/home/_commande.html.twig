@@ -110,7 +110,7 @@
                             </span>
                         </label>
                         {% if loop.first %}
-                            <button type="button" class="dial__live" data-open-modal="{{ a.direct.fenetre }}">Comment ça marche&nbsp;?</button>
+                            <button type="button" class="dial__live" data-open-modal="{{ a.direct.fenetre }}">{{ a.onSale ? 'Acheter' : 'Comment ça marche ?' }}</button>
                         {% endif %}
                     </div>
                 {% endfor %}
