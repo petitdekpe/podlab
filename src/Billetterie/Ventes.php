@@ -30,7 +30,7 @@ final class Ventes
     private const PER_PAGE = 100;
     private const MAX_PAGES = 50;
 
-    private const PAYEES = ['validated', 'paid', 'completed', 'complete', 'confirmed', 'success', 'succeeded', 'approved'];
+    public const PAYEES = ['validated', 'paid', 'completed', 'complete', 'confirmed', 'success', 'succeeded', 'approved'];
 
     private const CHAMPS_VENDUS = ['sold_quantity', 'quantity_sold', 'sold', 'sold_count', 'tickets_sold', 'sales_count'];
     /** Total mis en vente. Ni « stock » (souvent le restant) ni « max_quantity » (souvent le maximum par commande). */
@@ -330,16 +330,16 @@ final class Ventes
     }
 
     /**
-     * Toutes les commandes d'un événement, page après page.
+     * Toutes les commandes d'un événement (ou du compte, sans identifiant), page après page.
      *
      * @return array<string, array<string, mixed>>
      *
      * @throws TickAfricaUnavailable
      */
-    private function commandes(string $eventId): array
+    public function commandes(string $eventId = ''): array
     {
         $commandes = [];
-        $query = ['event_id' => $eventId, 'per_page' => self::PER_PAGE, 'page' => 1];
+        $query = ('' === $eventId ? [] : ['event_id' => $eventId]) + ['per_page' => self::PER_PAGE, 'page' => 1];
 
         for ($i = 0; $i < self::MAX_PAGES; ++$i) {
             try {
@@ -362,7 +362,8 @@ final class Ventes
                 }
             }
 
-            $meta = \is_array($reponse['meta'] ?? null) ? $reponse['meta'] : [];
+            $meta = $reponse['meta'] ?? $reponse['pagination'] ?? null;
+            $meta = \is_array($meta) ? $meta : [];
             $meta = \is_array($meta['pagination'] ?? null) ? $meta['pagination'] + $meta : $meta;
             $curseur = $meta['next_cursor'] ?? null;
             $suite = match (true) {

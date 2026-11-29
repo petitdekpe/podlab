@@ -1,0 +1,327 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% macro n(v) %}{{ v is null ? '—' : v|number_format(0, ',', ' ') }}{% endmacro %}
+{% macro argent(v, devise) %}{% if v is null %}—{% else %}{{ v|number_format(0, ',', ' ') }} {{ devise in ['XOF', null] ? 'F' : devise }}{% endif %}{% endmacro %}
+{% macro pct(v) %}{{ v is null ? '—' : (v * 100)|number_format(1, ',', ' ') ~ ' %' }}{% endmacro %}
+{% macro quand(d) %}{{ d is null ? '—' : d|date('d/m/Y à H\\hi', 'Africa/Porto-Novo') }}{% endmacro %}
+
+{% macro chiffre(nom, valeur, note) %}
+    <div class="rp-chiffre">
+        <dt>{{ nom }}</dt>
+        <dd>{{ valeur }}</dd>
+        {% if note %}<dd class="rp-chiffre__note">{{ note }}</dd>{% endif %}
+    </div>
+{% endmacro %}
+
+{# Répartition des ventes : libellé => {commandes, billets, recette}. La barre montre la part des billets. #}
+{% macro repartition(titre, colonne, groupes, devise) %}
+    {% import _self as f %}
+    {% if groupes %}
+        {% set total = groupes|reduce((s, g) => s + g.billets, 0) %}
+        <div class="rp-bloc">
+            <h3 class="rp-h3">{{ titre }}</h3>
+            <div class="rp-scroll">
+                <table class="rp-table">
+                    <thead><tr><th scope="col">{{ colonne }}</th><th scope="col">Commandes</th><th scope="col">Billets</th><th scope="col">Part</th><th scope="col">Recette</th></tr></thead>
+                    <tbody>
+                        {% for nom, g in groupes %}
+                            <tr>
+                                <th scope="row">{{ nom }}</th>
+                                <td>{{ f.n(g.commandes) }}</td>
+                                <td>{{ f.n(g.billets) }}</td>
+                                <td>{{ f.pct(total ? g.billets / total : null) }}<span class="rp-barre" aria-hidden="true"><span style="width: {{ (total ? g.billets / total * 100 : 0)|round(1) }}%"></span></span></td>
+                                <td>{{ f.argent(g.recette, devise) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+{% endmacro %}
+
+{% macro parJour(titre, jours, devise) %}
+    {% import _self as f %}
+    {% if jours %}
+        {% set pic = max(jours|map(j => j.billets)|merge([1])) %}
+        <div class="rp-bloc rp-bloc--large">
+            <h3 class="rp-h3">{{ titre }}</h3>
+            <div class="rp-scroll">
+                <table class="rp-table">
+                    <thead><tr><th scope="col">Jour</th><th scope="col">Commandes</th><th scope="col">Billets</th><th scope="col">Cumul des billets</th><th scope="col">Recette</th></tr></thead>
+                    <tbody>
+                        {% for j in jours %}
+                            <tr>
+                                <th scope="row">{{ j.jour|date('d/m/Y') }}</th>
+                                <td>{{ f.n(j.commandes) }}</td>
+                                <td>{{ f.n(j.billets) }}<span class="rp-barre" aria-hidden="true"><span style="width: {{ (j.billets / pic * 100)|round(1) }}%"></span></span></td>
+                                <td>{{ f.n(j.cumul) }}</td>
+                                <td>{{ f.argent(j.recette, devise) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+{% endmacro %}
+
+{% block admin_title %}Rapport des évènements{% endblock %}
+
+{% block meta %}
+    {{ parent() }}
+    {% if r.detail.reprendre %}<meta http-equiv="refresh" content="{{ r.detail.pause ? 30 : 3 }};url={{ path('app_admin_rapport') }}">{% endif %}
+{% endblock %}
+
+{% block admin_content %}
+    {% import _self as f %}
+    {% set g = r.global %}
+    {% set phases = {avant: 'À venir', en_cours: 'En cours', termine: 'Terminé'} %}
+
+    <div class="adm-head">
+        <div>
+            <h1 class="adm-h1">Rapport des évènements</h1>
+            <p class="adm-muted">Compte Tick Africa · établi le {{ f.quand(r.at) }} (heure du Bénin)</p>
+        </div>
+        <div class="adm-actions rp-noprint">
+            <a class="adm-btn adm-btn--small" href="{{ path('app_admin_rapport', {actualiser: 1}) }}">Actualiser</a>
+            {% if r.commandes_ok %}<a class="adm-btn adm-btn--small" href="{{ path('app_admin_rapport_export') }}">Commandes en CSV</a>{% endif %}
+            <button type="button" class="adm-btn adm-btn--small" onclick="document.querySelectorAll('.rp-liste').forEach(d => d.open = false); window.print()">Imprimer / PDF</button>
+        </div>
+    </div>
+
+    {% if r.test %}<p class="adm-alert adm-alert--error" role="alert">Clé Tick Africa de <strong>test</strong> : ces chiffres ne sont pas ceux des vraies ventes.</p>{% endif %}
+    {% for erreur in r.erreurs %}<p class="adm-alert adm-alert--error" role="alert">{{ erreur }}</p>{% endfor %}
+    {% if r.hors_base %}<p class="adm-alert adm-alert--error" role="alert">Base de données illisible : les séances et les capacités viennent du dernier relevé connu.</p>{% endif %}
+    {% if r.commandes_ok and r.detail.lues < r.detail.attendues %}
+        <p class="adm-alert adm-alert--error rp-incomplet" role="alert">
+            Rapport incomplet : {{ f.n(r.detail.lues) }} commandes détaillées sur {{ f.n(r.detail.attendues) }}.
+            {% if r.detail.refus == 429 %}Tick Africa limite le nombre de demandes : patientez une minute.{% elseif r.detail.refus in [401, 403] %}La clé Tick Africa ne permet pas de lire le détail des commandes.{% endif %}
+            Tarifs, codes promo et entrées ne portent que sur les commandes lues ; les billets et la recette sont complets.
+            {% if r.detail.reprendre %}{% if r.detail.pause %}Courte pause pour laisser du quota à la billetterie : la page se recharge dans 30 secondes.{% else %}La page se recharge toute seule pour continuer.{% endif %}{% endif %}
+            <a href="{{ path('app_admin_rapport') }}">Continuer la lecture</a>
+        </p>
+    {% endif %}
+
+    <section class="adm-card" aria-labelledby="rp-global">
+        <h2 id="rp-global" class="adm-h2">Vue d'ensemble du compte</h2>
+        <dl class="rp-chiffres">
+            {{ f.chiffre('Évènements', f.n(g.evenements), g.a_venir ~ ' à venir ou en cours · ' ~ g.passes ~ ' terminés') }}
+            {{ f.chiffre('Billets vendus', f.n(g.billets), g.commandes is null ? null : f.n(g.commandes) ~ ' commandes validées') }}
+            {{ f.chiffre('Recette encaissée', f.argent(g.recette, g.devise), g.devise is null ? 'plusieurs devises : voir par évènement' : 'avant frais Tick Africa') }}
+            {{ f.chiffre('Remises accordées', f.argent(g.remises, g.devise), g.brut is null ? null : 'recette avant remise : ' ~ f.argent(g.brut, g.devise)) }}
+            {{ f.chiffre('Billets gratuits', f.n(g.billets_gratuits), g.gratuites is null ? null : f.n(g.gratuites) ~ ' commandes à 0') }}
+            {{ f.chiffre('Panier moyen payant', f.argent(g.panier, g.devise), g.prix_moyen is null ? null : 'billet payant : ' ~ f.argent(g.prix_moyen, g.devise)) }}
+            {{ f.chiffre('Acheteurs différents', f.n(g.acheteurs), g.fideles is null ? null : f.n(g.fideles) ~ ' sur plusieurs évènements') }}
+            {{ f.chiffre('Billets contrôlés à l\'entrée', f.n(g.entrees), g.entrees is null ? 'en attente du détail des commandes' : null) }}
+        </dl>
+    </section>
+
+    {% if r.evenements %}
+        <section class="adm-card" aria-labelledby="rp-comparatif">
+            <h2 id="rp-comparatif" class="adm-h2">Comparatif des évènements</h2>
+            <div class="rp-scroll">
+                <table class="rp-table">
+                    <thead><tr><th scope="col">Évènement</th><th scope="col">Date</th><th scope="col">Billets</th><th scope="col">Restants</th><th scope="col">Ventes</th><th scope="col">Remplissage</th><th scope="col">Recette</th><th scope="col">Entrées</th></tr></thead>
+                    <tbody>
+                        {% for e in r.evenements %}
+                            <tr>
+                                <th scope="row"><a href="#ev-{{ e.id }}">{{ e.nom }}</a>{% if e.lieu %}<span class="rp-sous">{{ e.lieu }}</span>{% endif %}</th>
+                                <td>{{ f.quand(e.debut) }}{% if e.phase %}<span class="rp-sous">{{ phases[e.phase] }}</span>{% endif %}</td>
+                                <td>{{ f.n(e.billets) }}</td>
+                                <td>{{ f.n(e.restants) }}</td>
+                                <td>{{ f.pct(e.taux_ventes) }}</td>
+                                <td>{{ f.pct(e.taux_remplissage) }}</td>
+                                <td>{{ f.argent(e.recette, e.devise) }}</td>
+                                <td>{{ e.billets is not null and e.detaillees == e.commandes ? f.n(e.entrees.scannes) : '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if r.commandes_ok %}
+                <div class="rp-blocs">
+                    {{ f.repartition('Canaux de vente, tout le compte', 'Canal', g.canaux, g.devise) }}
+                    {{ f.parJour('Ventes jour par jour, tout le compte', g.jours, g.devise) }}
+                </div>
+            {% endif %}
+        </section>
+    {% elseif r.configure %}
+        <p class="adm-card adm-muted">Aucun évènement trouvé sur le compte.</p>
+    {% endif %}
+
+    {% for e in r.evenements %}
+        {% set partiel = e.billets is not null and e.detaillees < e.commandes ? ' (' ~ e.detaillees ~ ' commandes lues sur ' ~ e.commandes ~ ')' : '' %}
+        <article class="adm-card rp-evenement" id="ev-{{ e.id }}" aria-labelledby="titre-{{ e.id }}">
+            <header>
+                <h2 id="titre-{{ e.id }}" class="adm-h2">
+                    {{ e.nom }}
+                    {% if e.phase %}<span class="adm-seance__state{{ e.phase != 'termine' ? ' adm-seance__state--en_vente' }}">{{ phases[e.phase] }}</span>{% endif %}
+                </h2>
+                <p class="adm-muted">
+                    {{ f.quand(e.debut) }}{% if e.lieu %} · {{ e.lieu }}{% endif %}
+                    {% if e.en_vente is not null %} · {{ e.en_vente ? 'en vente' : 'vente fermée' }}{% endif %}
+                    {% if e.hors_liste %} · absent de la liste des évènements en vente{% endif %}
+                    {% if e.lien %} · <a href="{{ e.lien }}" target="_blank" rel="noopener">page Tick Africa ↗</a>{% endif %}
+                </p>
+                <p class="rp-sous">Identifiant : {{ e.id }}{% if e.fin %} · fin : {{ f.quand(e.fin) }}{% endif %}</p>
+                {% for d in e.dates %}<p class="rp-sous">Date {{ d.nom }} : {{ f.quand(d.debut) }}</p>{% endfor %}
+                {% for s in e.seances %}<p class="rp-sous">Séance du site : {{ s.libelle }} · capacité {{ s.capacite is null ? 'non saisie' : f.n(s.capacite) }}</p>{% endfor %}
+            </header>
+
+            {% if e.erreur %}<p class="adm-alert adm-alert--error">{{ e.erreur }}</p>{% endif %}
+
+            <dl class="rp-chiffres">
+                {{ f.chiffre('Billets vendus', f.n(e.billets), e.commandes is null ? null : f.n(e.commandes) ~ ' commandes validées') }}
+                {{ f.chiffre('Ventes', f.pct(e.taux_ventes), e.offerts is null ? 'stock inconnu' : 'sur ' ~ f.n(e.offerts) ~ ' billets (vendus + ' ~ f.n(e.restants) ~ ' restants)') }}
+                {{ f.chiffre('Remplissage', f.pct(e.taux_remplissage), e.capacite is null ? 'capacité à saisir dans /admin' : 'sur ' ~ f.n(e.capacite) ~ ' places') }}
+                {{ f.chiffre('Recette encaissée', f.argent(e.recette, e.devise), e.brut is null ? null : 'avant remise : ' ~ f.argent(e.brut, e.devise)) }}
+                {{ f.chiffre('Remises', f.argent(e.remises, e.devise), null) }}
+                {{ f.chiffre('Billets gratuits', f.n(e.billets_gratuits), e.gratuites is null ? null : f.n(e.gratuites) ~ ' commandes à 0') }}
+                {{ f.chiffre('Panier moyen payant', f.argent(e.panier, e.devise), e.prix_moyen is null ? null : 'billet payant : ' ~ f.argent(e.prix_moyen, e.devise)) }}
+                {{ f.chiffre('Acheteurs différents', f.n(e.acheteurs), e.acheteurs_reguliers is null ? null : f.n(e.acheteurs_reguliers) ~ ' ont commandé plusieurs fois') }}
+                {{ f.chiffre('Dernières 24 h', f.n(e.h24), 'billets') }}
+                {{ f.chiffre('Première vente', f.quand(e.premiere_vente), null) }}
+                {{ f.chiffre('Dernière vente', f.quand(e.derniere_vente), null) }}
+            </dl>
+
+            <div class="rp-blocs">
+                {% if e.tarifs %}
+                    <div class="rp-bloc rp-bloc--large">
+                        <h3 class="rp-h3">Billets et tarifs{{ partiel }}</h3>
+                        <div class="rp-scroll">
+                            <table class="rp-table">
+                                <thead><tr><th scope="col">Billet</th><th scope="col">Prix actuel</th><th scope="col">Vendus</th><th scope="col">Montant des lignes</th><th scope="col">Restants</th></tr></thead>
+                                <tbody>
+                                    {% for t in e.tarifs %}
+                                        <tr>
+                                            <th scope="row">{{ t.nom }}<span class="rp-sous">{{ t.type }}{% if t.disponible is same as(false) %} · indisponible à la vente{% endif %}</span></th>
+                                            <td>{{ f.argent(t.prix, e.devise) }}</td>
+                                            <td>{{ e.detaillees or e.commandes is same as(0) ? f.n(t.vendus) : '—' }}</td>
+                                            <td>{{ e.detaillees or e.commandes is same as(0) ? f.argent(t.montant, e.devise) : '—' }}</td>
+                                            <td>{{ f.n(t.restants) }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if e.commandes %}
+                    {{ f.repartition('Canaux de vente', 'Canal', e.canaux, e.devise) }}
+                    {{ f.repartition('Taille des commandes', 'Commande de', e.paniers, e.devise) }}
+                    {{ f.repartition('Anticipation des achats', 'Achat', e.delais, e.devise) }}
+                    {{ f.repartition('Heure des achats', 'Moment', e.moments, e.devise) }}
+                    {{ f.parJour('Ventes jour par jour', e.jours, e.devise) }}
+
+                    <div class="rp-bloc">
+                        <h3 class="rp-h3">Codes promo{{ partiel }}</h3>
+                        {% if e.promos %}
+                            <div class="rp-scroll">
+                                <table class="rp-table">
+                                    <thead><tr><th scope="col">Code</th><th scope="col">Commandes</th><th scope="col">Billets</th><th scope="col">Remise</th><th scope="col">Recette</th></tr></thead>
+                                    <tbody>
+                                        {% for code, p in e.promos %}
+                                            <tr><th scope="row">{{ code }}</th><td>{{ f.n(p.commandes) }}</td><td>{{ f.n(p.billets) }}</td><td>{{ f.argent(p.remise, e.devise) }}</td><td>{{ f.argent(p.recette, e.devise) }}</td></tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <p class="adm-muted">{{ e.detaillees ? 'Aucun code promo utilisé.' : 'En attente du détail des commandes.' }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="rp-bloc rp-entrees">
+                        <h3 class="rp-h3">Contrôle à l'entrée{{ partiel }}</h3>
+                        {% if not e.detaillees %}
+                            <p class="adm-muted">En attente du détail des commandes.</p>
+                        {% elseif e.phase == 'avant' and not e.entrees.scannes %}
+                            <p class="adm-muted">L'évènement n'a pas commencé : {{ f.n(e.entrees.emis) }} billets émis, aucun contrôlé.</p>
+                        {% else %}
+                            <p>{{ f.n(e.entrees.scannes) }} billets contrôlés sur {{ f.n(e.entrees.emis) }} émis ({{ f.pct(e.entrees.taux) }}) · {{ f.n(e.entrees.emis - e.entrees.scannes) }} non contrôlés</p>
+                            {% if e.entrees.premiere %}<p class="rp-sous">Premier contrôle : {{ f.quand(e.entrees.premiere) }} · dernier : {{ f.quand(e.entrees.derniere) }}</p>{% endif %}
+                            {% if e.entrees.arrivees %}
+                                {% set pic = max(e.entrees.arrivees|merge([1])) %}
+                                <div class="rp-scroll">
+                                    <table class="rp-table">
+                                        <thead><tr><th scope="col">Arrivées par quart d'heure</th><th scope="col">Billets</th></tr></thead>
+                                        <tbody>
+                                            {% for tranche, nombre in e.entrees.arrivees %}
+                                                <tr><th scope="row">{{ tranche|date('d/m · H\\hi', 'Africa/Porto-Novo') }}</th><td>{{ f.n(nombre) }}<span class="rp-barre" aria-hidden="true"><span style="width: {{ (nombre / pic * 100)|round(1) }}%"></span></span></td></tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+
+                    {% if e.moyens %}
+                        <div class="rp-bloc">
+                            <h3 class="rp-h3">Moyens de paiement{{ partiel }}</h3>
+                            <ul class="vt-notes">{% for moyen, nombre in e.moyens %}<li>{{ moyen }} : {{ f.n(nombre) }} commandes</li>{% endfor %}</ul>
+                        </div>
+                    {% endif %}
+                {% elseif e.commandes is same as(0) %}
+                    <p class="adm-muted">Aucune vente pour cet évènement.</p>
+                {% endif %}
+
+                {% if e.directs %}
+                    <div class="rp-bloc rp-bloc--large">
+                        <h3 class="rp-h3">Directs ouverts par les billets de cet évènement</h3>
+                        <ul class="vt-notes">
+                            {% for d in e.directs %}
+                                <li>{{ d.titre }} · du {{ f.quand(d.ouverture) }} au {{ f.quand(d.fin) }} ·
+                                    {% if d.codes %}{{ f.n(d.codes.total) }} billets présentés sur /live, dont {{ f.n(d.codes.used) }} connectés et {{ f.n(d.codes.revoked) }} révoqués{% if d.phase == 'en_cours' %} · {{ f.n(d.codes.active) }} en ligne maintenant{% endif %}{% else %}statistiques indisponibles{% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if e.commandes_liste %}
+                <details class="rp-liste vt-details">
+                    <summary>Toutes les commandes ({{ e.commandes_liste|length }})
+                        {% for statut, s in e.statuts %} · {{ statut }} : {{ s.commandes }}{% endfor %}
+                        {% if e.tests_exclues %} · {{ e.tests_exclues }} de test, hors des chiffres{% endif %}
+                    </summary>
+                    <div class="rp-scroll">
+                        <table class="rp-table">
+                            <thead><tr><th scope="col">Référence</th><th scope="col">Date</th><th scope="col">Statut</th><th scope="col">Canal</th><th scope="col">Billets</th><th scope="col">Montant</th><th scope="col">Remise</th><th scope="col">Code</th><th scope="col">Contrôlés</th></tr></thead>
+                            <tbody>
+                                {% for c in e.commandes_liste %}
+                                    <tr>
+                                        <th scope="row">{{ c.reference }}{% if c.test %} (test){% endif %}</th>
+                                        <td>{{ f.quand(c.date) }}</td>
+                                        <td>{{ c.statut }}</td>
+                                        <td>{{ c.canal }}</td>
+                                        <td>{{ f.n(c.billets) }}</td>
+                                        <td>{{ f.argent(c.montant, c.devise) }}</td>
+                                        <td>{{ c.remise > 0 ? f.argent(c.remise, c.devise) : '' }}</td>
+                                        <td>{{ c.detail.promo|default('') }}</td>
+                                        <td>{{ c.detail ? c.detail.billets|filter(b => b.utilise)|length ~ ' / ' ~ c.detail.billets|length : '—' }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            {% endif %}
+        </article>
+    {% endfor %}
+
+    <details class="vt-details adm-muted">
+        <summary>Comment ces chiffres sont calculés</summary>
+        <ul class="vt-notes">
+            <li>Évènements : ceux que Tick Africa liste, ceux cités par une commande et ceux reliés dans /admin.</li>
+            <li>Billets et recette : commandes payées uniquement. Les commandes de test sont écartées, sauf avec une clé de test. La recette est le montant des commandes, avant les frais de Tick Africa.</li>
+            <li>Ventes = billets vendus ÷ (vendus + restants chez Tick Africa). Les billets distribués hors commande n'y figurent pas.</li>
+            <li>Remplissage = billets vendus ÷ capacité des séances reliées dans /admin.</li>
+            <li>Entrées : billets marqués comme utilisés par Tick Africa, à la porte ou sur la page du direct.</li>
+            <li>Acheteurs : comptés d'après l'e-mail, à défaut le téléphone. Aucune donnée personnelle n'est affichée ni gardée.</li>
+        </ul>
+    </details>
+{% endblock %}

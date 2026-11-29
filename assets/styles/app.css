@@ -1481,7 +1481,7 @@ input:focus-visible {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px 24px;
+    gap: 12px 20px;
 }
 
 .adm-brand {
@@ -1504,7 +1504,7 @@ input:focus-visible {
 }
 
 .adm-nav__link {
-    padding: 8px 14px;
+    padding: 8px 9px;
     border-radius: 999px;
     color: var(--color-text-muted);
     text-decoration: none;
@@ -2807,3 +2807,48 @@ html.is-modal-open { overflow: hidden; }
 #affiche .adm-alert { margin-bottom: 16px; }
 .adm-poster__body form + form { margin-top: 12px; }
 .adm-poster__body input[type="file"] { max-width: 100%; }
+
+/* ==========================================================================
+   Rapport des évènements (/admin/rapport)
+   ========================================================================== */
+.rp-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; margin: 16px 0 0; }
+.rp-chiffre { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+.rp-chiffre dt { font-size: 14px; color: var(--color-text-subtle); }
+.rp-chiffre dd { margin: 2px 0 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.rp-chiffre dd.rp-chiffre__note { font-family: var(--font-body); font-size: 13px; font-weight: 400; color: var(--color-text-subtle); }
+.rp-blocs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 24px; margin-top: 24px; }
+.rp-bloc { min-width: 0; }
+.rp-bloc--large { grid-column: 1 / -1; }
+.rp-h3 { margin-bottom: 8px; font-size: 16px; font-weight: 700; }
+.rp-scroll { overflow-x: auto; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rp-table th, .rp-table td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-border); }
+.rp-table thead th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-subtle); }
+.rp-table tbody th { font-weight: 600; }
+.rp-table tbody th a { display: inline-block; min-width: 180px; }
+.rp-table td { white-space: nowrap; }
+.rp-sous { display: block; font-size: 13px; font-weight: 400; color: var(--color-text-subtle); overflow-wrap: anywhere; }
+.rp-barre { display: block; width: 100%; min-width: 80px; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--vt-track); overflow: hidden; }
+.rp-barre span { display: block; height: 100%; background: var(--series-1); }
+.rp-evenement { scroll-margin-top: 16px; }
+.rp-liste { margin-top: 24px; }
+.rp-liste .rp-scroll { margin-top: 10px; max-height: 480px; overflow: auto; }
+
+/* Impression et PDF : fond clair, sans navigation ni listes de commandes */
+@media print {
+    :root {
+        --color-bg: #FFFFFF; --color-surface: #FFFFFF; --color-surface-3: #FFFFFF;
+        --color-border: #CCCCCC; --color-border-strong: #999999;
+        --color-text: #111111; --color-text-muted: #222222; --color-text-subtle: #555555;
+        --vt-track: #E5E5E5;
+    }
+    body { background: #FFFFFF; color: #111111; }
+    .adm-top, .rp-noprint, .rp-liste { display: none; }
+    .adm-main { max-width: none; padding: 0; }
+    .adm-main .adm-card { padding: 12px 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; }
+    .adm-main .adm-alert, .adm-main .adm-seance__state { color: #111111; }
+    .rp-chiffre, .rp-table tr { break-inside: avoid; }
+    .rp-blocs { grid-template-columns: 1fr; }
+    .rp-scroll { overflow: visible; }
+    .rp-barre, .rp-barre span { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

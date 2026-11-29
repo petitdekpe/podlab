@@ -17,6 +17,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class TickAfrica
 {
     public const DEFAULT_URL = 'https://api.tick.africa/api/partner/v1';
+    /** Requêtes par minute (sur 120) que les lectures en masse laissent à la billetterie du site */
+    private const RESERVE_QUOTA = 60;
 
     public function __construct(
         private readonly HttpClientInterface $http,
@@ -202,6 +204,60 @@ final class TickAfrica
         $data = $this->request('GET', '/orders/'.rawurlencode($orderId), ['timeout' => 5, 'max_duration' => 8]);
 
         return \is_array($data['data'] ?? null) ? $data['data'] : [];
+    }
+
+    /**
+     * Détail de plusieurs commandes, demandées par petits lots en parallèle. S'arrête
+     * au premier refus de la clé ou du quota, quand le temps imparti est écoulé, ou
+     * en « pause » quand il ne reste que la réserve de la billetterie : l'appelant
+     * redemandera le reste plus tard.
+     *
+     * @param list<string> $orderIds
+     *
+     * @return array{commandes: array<string, array<string, mixed>>, refus: int|null, pause: bool}
+     */
+    public function orderDetails(array $orderIds, float $secondes = 10.0): array
+    {
+        $commandes = [];
+        $refus = null;
+        $pause = false;
+        $limite = microtime(true) + $secondes;
+
+        foreach ($this->isConfigured() ? array_chunk($orderIds, 6) : [] as $lot) {
+            $reponses = [];
+            $lus = 0;
+            try {
+                foreach ($lot as $id) {
+                    $reponses[$id] = $this->http->request('GET', rtrim($this->apiUrl, '/').'/orders/'.rawurlencode($id), [
+                        'auth_bearer' => $this->key(), 'headers' => ['Accept' => 'application/json'], 'timeout' => 5, 'max_duration' => 8,
+                    ]);
+                }
+            } catch (TransportExceptionInterface $e) {
+                $this->logger->error('Tick Africa injoignable : {message}', ['message' => $e->getMessage()]);
+            }
+            foreach ($reponses as $id => $reponse) {
+                try {
+                    $status = $reponse->getStatusCode();
+                    $restant = $reponse->getHeaders(false)['x-ratelimit-remaining'][0] ?? null;
+                    $data = $reponse->toArray(false);
+                } catch (TransportExceptionInterface|DecodingExceptionInterface $e) {
+                    $this->logger->warning('Commande illisible chez Tick Africa : {message}', ['message' => $e->getMessage()]);
+                    continue;
+                }
+                $pause = $pause || (is_numeric($restant) && (int) $restant <= self::RESERVE_QUOTA);
+                if (\in_array($status, [401, 403, 429], true)) {
+                    $refus = $status;
+                } elseif (200 === $status && \is_array($data['data'] ?? null)) {
+                    $commandes[$id] = $data['data'];
+                    ++$lus;
+                }
+            }
+            if (null !== $refus || $pause || 0 === $lus || microtime(true) >= $limite) {
+                break;
+            }
+        }
+
+        return ['commandes' => $commandes, 'refus' => $refus, 'pause' => $pause];
     }
 
     /**
