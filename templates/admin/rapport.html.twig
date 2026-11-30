@@ -261,7 +261,7 @@
                     {% if e.moyens %}
                         <div class="rp-bloc">
                             <h3 class="rp-h3">Moyens de paiement{{ partiel }}</h3>
-                            <ul class="vt-notes">{% for moyen, nombre in e.moyens %}<li>{{ moyen }} : {{ f.n(nombre) }} commandes</li>{% endfor %}</ul>
+                            <ul class="rp-notes">{% for moyen, nombre in e.moyens %}<li>{{ moyen }} : {{ f.n(nombre) }} commandes</li>{% endfor %}</ul>
                         </div>
                     {% endif %}
                 {% elseif e.commandes is same as(0) %}
@@ -271,7 +271,7 @@
                 {% if e.directs %}
                     <div class="rp-bloc rp-bloc--large">
                         <h3 class="rp-h3">Directs ouverts par les billets de cet évènement</h3>
-                        <ul class="vt-notes">
+                        <ul class="rp-notes">
                             {% for d in e.directs %}
                                 <li>{{ d.titre }} · du {{ f.quand(d.ouverture) }} au {{ f.quand(d.fin) }} ·
                                     {% if d.codes %}{{ f.n(d.codes.total) }} billets présentés sur /live, dont {{ f.n(d.codes.used) }} connectés et {{ f.n(d.codes.revoked) }} révoqués{% if d.phase == 'en_cours' %} · {{ f.n(d.codes.active) }} en ligne maintenant{% endif %}{% else %}statistiques indisponibles{% endif %}
@@ -283,7 +283,7 @@
             </div>
 
             {% if e.commandes_liste %}
-                <details class="rp-liste vt-details">
+                <details class="rp-liste rp-details">
                     <summary>Toutes les commandes ({{ e.commandes_liste|length }})
                         {% for statut, s in e.statuts %} · {{ statut }} : {{ s.commandes }}{% endfor %}
                         {% if e.tests_exclues %} · {{ e.tests_exclues }} de test, hors des chiffres{% endif %}
@@ -313,9 +313,9 @@
         </article>
     {% endfor %}
 
-    <details class="vt-details adm-muted">
+    <details class="rp-details adm-muted">
         <summary>Comment ces chiffres sont calculés</summary>
-        <ul class="vt-notes">
+        <ul class="rp-notes">
             <li>Évènements : ceux que Tick Africa liste, ceux cités par une commande et ceux reliés dans /admin.</li>
             <li>Billets et recette : commandes payées uniquement. Les commandes de test sont écartées, sauf avec une clé de test. La recette est le montant des commandes, avant les frais de Tick Africa.</li>
             <li>Ventes = billets vendus ÷ (vendus + restants chez Tick Africa). Les billets distribués hors commande n'y figurent pas.</li>

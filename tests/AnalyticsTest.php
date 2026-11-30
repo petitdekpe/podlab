@@ -16,7 +16,7 @@ final class AnalyticsTest extends WebTestCase
 {
     private const MARINA = '11111111-1111-4111-8111-111111111111';
     private const TARIF = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-    private const ENV = ['TICKAFRICA_API_KEY' => 'ta_live_cle', 'TICKAFRICA_SEANCE_MARINA_28' => self::MARINA, 'VENTES_CODE' => '1003'];
+    private const ENV = ['TICKAFRICA_API_KEY' => 'ta_live_cle', 'TICKAFRICA_SEANCE_MARINA_28' => self::MARINA];
 
     private string $statut = 'validated';
     /** @var array<string, string> valeurs à rétablir après le test (celles de .env servent aux suivants) */
@@ -56,7 +56,7 @@ final class AnalyticsTest extends WebTestCase
             self::assertSelectorExists('.cookies[hidden][data-analytics-id-value="G-TEST123456"]');
             self::assertStringNotContainsString('googletagmanager', (string) $client->getResponse()->getContent());
         }
-        foreach (['/ventes', '/admin/connexion'] as $url) {
+        foreach (['/admin/connexion'] as $url) {
             $client->request('GET', $url);
             self::assertResponseIsSuccessful();
             self::assertSelectorNotExists('.cookies');
@@ -126,7 +126,7 @@ final class AnalyticsTest extends WebTestCase
         }
         $client->request('GET', '/');
         self::assertSelectorExists('[data-cookies]');
-        foreach (['/ventes', '/admin/connexion'] as $url) {
+        foreach (['/admin/connexion'] as $url) {
             $client->request('GET', $url);
             self::assertSelectorNotExists('.cookies');
         }

@@ -30,7 +30,7 @@ class Lieu
     #[ORM\Column(length: 255)]
     public string $maps = '';
 
-    /** Toutes les places, pour le taux de remplissage de /ventes */
+    /** Toutes les places, pour le taux de remplissage du rapport */
     #[ORM\Column(nullable: true)]
     public ?int $capacite = null;
 

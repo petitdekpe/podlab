@@ -103,8 +103,6 @@ final class AdminProgrammeTest extends WebTestCase
         self::assertSelectorTextContains('.order__soon', 'Aucune séance à venir');
         $this->client->request('GET', '/live');
         self::assertSelectorTextContains('.live__panel-title', 'Aucun direct');
-        $this->client->request('GET', '/ventes');
-        self::assertResponseIsSuccessful();
     }
 
     public function testAddEditHideAndDeleteAnEvent(): void

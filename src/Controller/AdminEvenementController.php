@@ -24,7 +24,7 @@ final class AdminEvenementController extends AbstractController
 {
     use AdminPageTrait;
 
-    private const CASES = ['complet', 'publie', 'bilan'];
+    private const CASES = ['complet', 'publie'];
 
     public function __construct(
         private readonly Programme $programme,

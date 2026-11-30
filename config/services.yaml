@@ -57,11 +57,6 @@ services:
         arguments:
             $dossier: '%kernel.project_dir%/var/lieux'
 
-    # Page /ventes : bilan des ventes, ouverte avec un code d'accès
-    App\Controller\VentesController:
-        arguments:
-            $code: '%env(string:VENTES_CODE)%'
-
 when@test:
     services:
         App\Site\Affiche:

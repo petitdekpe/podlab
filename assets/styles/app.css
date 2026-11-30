@@ -2674,88 +2674,6 @@ html.is-modal-open { overflow: hidden; }
 }
 
 /* ==========================================================================
-   Bilan des ventes (/ventes)
-   Couleurs des séances validées sur fond sombre (contraste, daltonisme)
-   ========================================================================== */
-:root {
-    --series-1: #c98500;
-    --series-2: #3987e5;
-    --series-3: #199e70;
-    --series-4: #d55181;
-    --series-5: #9085e9;
-    --series-6: #d95926;
-    --vt-track: #2A2A2A;
-}
-
-.vt-s1 { background: var(--series-1); }
-.vt-s2 { background: var(--series-2); }
-.vt-s3 { background: var(--series-3); }
-.vt-s4 { background: var(--series-4); }
-.vt-s5 { background: var(--series-5); }
-.vt-s6 { background: var(--series-6); }
-
-.vt-top__refresh { margin-left: auto; }
-.vt-title .adm-muted { margin-top: 4px; }
-.vt-code { font-size: 22px; letter-spacing: 0.3em; text-align: center; }
-.vt-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
-
-/* un bloc = tickets vendus + deux jauges ; le total, puis une séance par bloc */
-.vt-blocs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.vt-bloc { display: flex; flex-direction: column; min-width: 0; }
-.vt-bloc--total { grid-column: 1 / -1; }
-.vt-bloc__name { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; }
-.vt-bloc__big { margin-top: 6px; font-family: var(--font-display); font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.vt-bloc--total .vt-bloc__big { font-size: clamp(4rem, 9vw, 6rem); }
-.vt-bloc__unit { font-family: var(--font-body); font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--color-text-subtle); }
-.vt-jauges { display: grid; gap: 18px; margin-top: 18px; }
-.vt-bloc--total .vt-jauges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
-
-.vt-jauge__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
-.vt-jauge__name { font-size: 15px; color: var(--color-text-muted); }
-.vt-jauge__pct { font-family: var(--font-display); font-size: 24px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.vt-jauge__base { font-size: 14px; line-height: 1.4; color: var(--color-text-subtle); }
-.vt-fill { display: flex; gap: 2px; height: 12px; margin: 6px 0; border-radius: 4px; background: var(--vt-track); overflow: hidden; }
-.vt-fill__seg { display: block; height: 100%; min-width: 3px; }
-.vt-fill__seg:last-child { border-radius: 0 4px 4px 0; }
-
-.vt-infos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.vt-infos dt { font-size: 14px; color: var(--color-text-subtle); }
-.vt-infos dd { margin: 2px 0 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.2; }
-
-.vt-details { font-size: 14px; }
-.vt-details summary { cursor: pointer; color: var(--color-text-muted); }
-.vt-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-left: 18px; overflow-wrap: anywhere; }
-
-/* téléphone : total et séances visibles sans défiler */
-@media (max-width: 560px) {
-    .vt-page { --gutter: 14px; }
-    .vt-page .adm-top__in { flex-wrap: nowrap; gap: 8px; padding-top: 10px; padding-bottom: 10px; }
-    .vt-page .adm-brand { gap: 8px; font-size: 15px; white-space: nowrap; }
-    .vt-page .adm-brand__logo { width: 30px; height: 30px; }
-    .vt-page .adm-btn--small { min-height: 34px; padding: 0 12px; font-size: 13px; }
-    .vt-page .adm-main { padding-top: 14px; gap: 10px; }
-    .vt-page .adm-card { padding: 14px; border-radius: 14px; }
-    .vt-title .adm-h1 { font-size: 20px; }
-    .vt-title .adm-muted { margin-top: 0; font-size: 14px; }
-
-    .vt-blocs { gap: 10px; }
-    .vt-bloc__big { font-size: 40px; }
-    .vt-bloc--total .vt-bloc__big { font-size: 60px; }
-    .vt-bloc__unit { font-size: 13px; }
-    .vt-jauges { gap: 12px; margin-top: 12px; }
-    .vt-bloc--total .vt-jauges { gap: 14px; }
-    .vt-jauge__head { flex-direction: column; }
-    .vt-jauge__name { font-size: 14px; line-height: 1.3; }
-    .vt-jauge__pct { font-size: 22px; line-height: 1.25; }
-    .vt-jauge__base { font-size: 13px; }
-    .vt-fill { height: 10px; margin: 4px 0; }
-    .vt-infos dd { font-size: 20px; }
-}
-@media (forced-colors: active) {
-    .vt-s1, .vt-s2, .vt-s3, .vt-s4, .vt-s5, .vt-s6 { background: CanvasText; forced-color-adjust: none; }
-}
-
-/* ==========================================================================
    Bandeau de cookies (mesure d'audience)
    ========================================================================== */
 .cookies {
@@ -2834,6 +2752,13 @@ html.is-modal-open { overflow: hidden; }
 /* ==========================================================================
    Rapport des évènements (/admin/rapport)
    ========================================================================== */
+:root {
+    --rp-barre: #c98500;
+    --rp-track: #2A2A2A;
+}
+.rp-details { font-size: 14px; }
+.rp-details summary { cursor: pointer; color: var(--color-text-muted); }
+.rp-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-left: 18px; overflow-wrap: anywhere; }
 .rp-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; margin: 16px 0 0; }
 .rp-chiffre { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; }
 .rp-chiffre dt { font-size: 14px; color: var(--color-text-subtle); }
@@ -2851,8 +2776,8 @@ html.is-modal-open { overflow: hidden; }
 .rp-table tbody th a { display: inline-block; min-width: 180px; }
 .rp-table td { white-space: nowrap; }
 .rp-sous { display: block; font-size: 13px; font-weight: 400; color: var(--color-text-subtle); overflow-wrap: anywhere; }
-.rp-barre { display: block; width: 100%; min-width: 80px; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--vt-track); overflow: hidden; }
-.rp-barre span { display: block; height: 100%; background: var(--series-1); }
+.rp-barre { display: block; width: 100%; min-width: 80px; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--rp-track); overflow: hidden; }
+.rp-barre span { display: block; height: 100%; background: var(--rp-barre); }
 .rp-evenement { scroll-margin-top: 16px; }
 .rp-liste { margin-top: 24px; }
 .rp-liste .rp-scroll { margin-top: 10px; max-height: 480px; overflow: auto; }
@@ -2863,7 +2788,7 @@ html.is-modal-open { overflow: hidden; }
         --color-bg: #FFFFFF; --color-surface: #FFFFFF; --color-surface-3: #FFFFFF;
         --color-border: #CCCCCC; --color-border-strong: #999999;
         --color-text: #111111; --color-text-muted: #222222; --color-text-subtle: #555555;
-        --vt-track: #E5E5E5;
+        --rp-track: #E5E5E5;
     }
     body { background: #FFFFFF; color: #111111; }
     .adm-top, .rp-noprint, .rp-liste { display: none; }

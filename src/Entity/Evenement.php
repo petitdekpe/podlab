@@ -67,7 +67,7 @@ class Evenement
     #[ORM\Column]
     public bool $publie = true;
 
-    /** Compté dans le bilan /ventes */
+    /** Réglage de l'ancienne page /ventes, retirée ; colonne gardée en base */
     #[ORM\Column]
     public bool $bilan = true;
 
@@ -164,7 +164,7 @@ class Evenement
         ];
     }
 
-    /** Places dans la salle, pour le taux de remplissage de /ventes ; null si inconnu. */
+    /** Places dans la salle, pour le taux de remplissage du rapport ; null si inconnu. */
     public function places(): ?int
     {
         return $this->capacite ?? $this->lieu?->capacite;

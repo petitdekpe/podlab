@@ -187,7 +187,6 @@ final class Programme implements ResetInterface
             $e->lieu = str_starts_with($cle, 'marina') ? $marina : $wologuede;
             $e->relier($lien);
             $e->complet = $complet;
-            $e->bilan = !$complet;
             $evenements[] = $e;
         }
 
