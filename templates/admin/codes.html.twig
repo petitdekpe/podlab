@@ -57,6 +57,14 @@
                             {% if code.revoked %}<span class="adm-tag adm-tag--bad">Révoqué</span>
                             {% elseif code.claimToken %}<span class="adm-tag adm-tag--ok">Connecté</span>
                             {% else %}<span class="adm-tag">Actif</span>{% endif %}
+                            {% if code.direct and code.direct.aLaDemande %}
+                                <br><span class="adm-muted">
+                                    {% if code.seanceTermineeAt %}Séance vue en entier
+                                    {% elseif code.seanceExpiree %}Séance expirée · vu {{ code.position // 60 }} min
+                                    {% elseif code.seanceLanceeAt %}Valable jusqu'au {{ code.seanceExpireAt|date('d/m H:i', 'Africa/Porto-Novo') }} · vu {{ code.position // 60 }} min
+                                    {% else %}Séance pas encore lancée{% endif %}
+                                </span>
+                            {% endif %}
                         </td>
                         <td data-label="1ʳᵉ connexion">{{ code.firstUsedAt ? code.firstUsedAt|date('d/m H:i', 'Africa/Porto-Novo') : '—' }}</td>
                         <td data-label="Dernière activité">{{ code.lastSeenAt ? code.lastSeenAt|date('d/m H:i', 'Africa/Porto-Novo') : '—' }}</td>

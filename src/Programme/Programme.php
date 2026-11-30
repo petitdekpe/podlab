@@ -109,6 +109,17 @@ final class Programme implements ResetInterface
     }
 
     /**
+     * Séances à la demande affichées sur le site, dans l'ordre chronologique, terminées
+     * comprises : une séance lancée juste avant la fin reste valable 24 h.
+     *
+     * @return list<Direct>
+     */
+    public function aLaDemande(): array
+    {
+        return array_values(array_filter($this->tousDirects(), static fn (Direct $d): bool => $d->publie && $d->aLaDemande));
+    }
+
+    /**
      * Direct de la page /live : celui en cours, sinon celui qui vient de finir (une
      * heure), sinon le prochain, sinon le dernier. Erreur si la base ne répond pas.
      */
@@ -118,7 +129,7 @@ final class Programme implements ResetInterface
         $prochain = $dernier = null;
 
         foreach ($this->tousDirects() as $direct) {
-            if (!$direct->publie) {
+            if (!$direct->publie || $direct->aLaDemande) {
                 continue;
             }
             $phase = $direct->phase($now);

@@ -17,14 +17,15 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Gestion des directs : ajout, configuration, ouverture de l'accès, masquage, suppression.
+ * Gestion des directs et des séances à la demande : ajout, configuration, ouverture de
+ * l'accès, masquage, suppression.
  */
 #[Route('/admin/directs')]
 final class AdminDirectController extends AbstractController
 {
     use AdminPageTrait;
 
-    private const CASES = ['accesOuvert', 'filigrane', 'publie', 'habillage', 'enregistree'];
+    private const CASES = ['accesOuvert', 'filigrane', 'publie', 'habillage', 'enregistree', 'aLaDemande'];
 
     public function __construct(
         private readonly Programme $programme,
@@ -51,7 +52,7 @@ final class AdminDirectController extends AbstractController
         ]));
     }
 
-    /** Nouveau direct, pour une séance (?evenement=) ou non. */
+    /** Nouveau direct, pour une séance (?evenement=) ou non, ou séance à la demande (?demande=1). */
     #[Route('/nouveau', name: 'app_admin_direct_nouveau', methods: ['GET', 'POST'])]
     public function nouveau(Request $request): Response
     {
@@ -60,6 +61,13 @@ final class AdminDirectController extends AbstractController
         $direct = new Direct($debut->modify('-30 minutes'), ($evenement?->fin() ?? $debut->modify('+2 hours'))->modify('+1 hour'));
         $direct->evenement = $evenement;
         $direct->titre = $evenement?->titre ?? $direct->titre;
+
+        if ($request->query->getBoolean('demande')) {
+            // Proposée dès maintenant, à lancer dans les 30 jours
+            $maintenant = new \DateTimeImmutable('now', DateFr::zone());
+            $direct = new Direct($maintenant, $maintenant->modify('+30 days'));
+            $direct->aLaDemande = true;
+        }
 
         return $this->formulaire($request, $direct);
     }
@@ -89,7 +97,7 @@ final class AdminDirectController extends AbstractController
     {
         $direct = $this->direct($id);
         if ($this->csrfOk($request)) {
-            $conflit = $direct->publie ? null : $this->conflit($direct, $direct->ouverture(), $direct->fin());
+            $conflit = $direct->publie ? null : $this->conflit($direct, $direct->ouverture(), $direct->fin(), $direct->aLaDemande);
             if (null !== $conflit) {
                 $this->addFlash('admin_error', $conflit);
             } else {
@@ -135,6 +143,7 @@ final class AdminDirectController extends AbstractController
             'filigrane' => $direct->filigrane,
             'publie' => $direct->publie,
             'habillage' => $direct->habillage,
+            'aLaDemande' => $direct->aLaDemande,
             'duree' => (string) $direct->habillageDuree,
         ];
 
@@ -159,9 +168,14 @@ final class AdminDirectController extends AbstractController
                 foreach (self::CASES as $champ) {
                     $direct->$champ = $form[$champ];
                 }
+                if ($direct->aLaDemande) {
+                    // Ni séance en salle ni heure de diffusion : chacun regarde quand il veut
+                    [$direct->evenement, $direct->enregistree, $direct->lancementHeure] = [null, false, ''];
+                }
                 $this->em->persist($direct);
                 $this->em->flush();
-                $this->addFlash('admin_ok', $nouveau ? 'Direct ajouté.' : 'Direct enregistré.');
+                $fait = $nouveau ? 'ajouté' : 'enregistré';
+                $this->addFlash('admin_ok', $direct->aLaDemande ? 'Séance à la demande '.$fait.'e.' : 'Direct '.$fait.'.');
 
                 return $this->redirectToRoute('app_admin_directs');
             }
@@ -208,11 +222,23 @@ final class AdminDirectController extends AbstractController
             $erreurs[] = 'Les dates d\'ouverture et de fin sont obligatoires.';
         } elseif ($fin <= $ouverture) {
             $erreurs[] = 'La fin du direct doit être après son ouverture.';
-        } elseif ($form['publie'] && null !== $conflit = $this->conflit($direct, $ouverture, $fin)) {
+        } elseif ($form['publie'] && null !== $conflit = $this->conflit($direct, $ouverture, $fin, (bool) $form['aLaDemande'])) {
             $erreurs[] = $conflit;
         }
 
-        if ($form['enregistree'] && '' !== $form['lancement']) {
+        // Un billet de direct ne doit pas ouvrir une rediffusion, ni l'inverse
+        if (null !== $direct->getId() && $form['aLaDemande'] !== $direct->aLaDemande && $this->codes->countFor($direct) > 0) {
+            $erreurs[] = 'Des billets ont déjà été validés : le type (direct ou à la demande) ne peut plus changer. Ajoutez une nouvelle diffusion.';
+        }
+        $event = LiveSettings::normalizeUuid($form['event']);
+        foreach ('' === $event ? [] : $this->programme->tousDirects() as $autre) {
+            if ($autre !== $direct && ($form['aLaDemande'] || $autre->aLaDemande) && $autre->tickafricaEventId === $event) {
+                $erreurs[] = sprintf('Cet événement Tick Africa ouvre déjà « %s ». Une séance à la demande doit avoir son propre événement.', $autre->titre);
+                break;
+            }
+        }
+
+        if (!$form['aLaDemande'] && $form['enregistree'] && '' !== $form['lancement']) {
             if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $form['lancement'])) {
                 $erreurs[] = 'L\'heure de lancement de la vidéo n\'est pas valide.';
             } elseif (null !== $ouverture && null !== $fin && $fin > $ouverture
@@ -225,11 +251,15 @@ final class AdminDirectController extends AbstractController
     }
 
     /** La page /live ne présente qu'un direct à la fois : deux directs publiés ne se chevauchent pas. */
-    private function conflit(Direct $direct, \DateTimeImmutable $ouverture, \DateTimeImmutable $fin): ?string
+    private function conflit(Direct $direct, \DateTimeImmutable $ouverture, \DateTimeImmutable $fin, bool $aLaDemande): ?string
     {
+        // Les séances à la demande ont leur propre page : elles cohabitent avec tout
+        if ($aLaDemande) {
+            return null;
+        }
         $essai = new Direct($ouverture, $fin);
         foreach ($this->programme->tousDirects() as $autre) {
-            if ($autre !== $direct && $autre->publie && $essai->chevauche($autre)) {
+            if ($autre !== $direct && $autre->publie && !$autre->aLaDemande && $essai->chevauche($autre)) {
                 return sprintf('Ce direct chevauche « %s » (du %s au %s) : un seul direct à la fois.', $autre->titre, $autre->ouverture()->format('d/m/Y H\hi'), $autre->fin()->format('d/m/Y H\hi'));
             }
         }

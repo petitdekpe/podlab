@@ -6,7 +6,7 @@ use App\Entity\Direct;
 use App\Site\DateFr;
 
 /**
- * L'accès en ligne à un direct, vendu par le même formulaire que les places en
+ * L'accès en ligne à un direct ou à une séance à la demande, vendu par le même formulaire que les places en
  * salle : les billets sont ceux de son événement Tick Africa (celui dont les
  * codes ouvrent la page /live).
  */
@@ -67,7 +67,7 @@ final class AccesDirect
     {
         return [
             'item_id' => $this->key,
-            'item_name' => 'Direct en ligne · '.$this->jourCourt(),
+            'item_name' => $this->direct->aLaDemande ? 'Séance à la demande · '.$this->direct->titre : 'Direct en ligne · '.$this->jourCourt(),
             'item_variant' => $tarif->name,
             'price' => $tarif->price,
         ];

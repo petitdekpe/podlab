@@ -19,7 +19,7 @@
     {% endif %}
 
     {% if complet_partout and acces_en_vente %}
-        <p class="order__soon">Les salles sont sold out. Vivez la séance en direct, depuis chez vous&nbsp;: prenez votre accès en ligne.</p>
+        <p class="order__soon">Les salles sont sold out. {{ direct_en_vente ? 'Vivez la séance en direct' : 'Regardez la séance à la demande' }}, depuis chez vous&nbsp;: prenez votre accès en ligne.</p>
     {% endif %}
 
     <fieldset class="order__group">
@@ -85,17 +85,19 @@
                                 class="dial__input"
                                 required
                                 data-direct="{{ a.direct.id }}"
+                                {% if a.direct.aLaDemande %}data-demande="1"{% endif %}
                                 {{ actif ? '' : 'disabled' }}
                                 {{ actif and commande.billet == valeur ? 'checked' }}
                                 {% if actif %}data-price="{{ t.price }}" data-max="{{ t.maxPerOrder }}" data-item="{{ a.article(t)|json_encode }}"{% endif %}
                             >
+                            {# À la demande : pas de date de diffusion, mais la durée de validité #}
                             <span class="dial__date">
-                                <span class="dial__weekday">{{ a.semaineCourte }}</span>
-                                <span class="dial__day">{{ a.startsAt|date('j', 'Africa/Porto-Novo') }}</span>
-                                <span class="dial__month">{{ a.moisCourt }}</span>
+                                <span class="dial__weekday">{{ a.direct.aLaDemande ? 'Valable' : a.semaineCourte }}</span>
+                                <span class="dial__day">{{ a.direct.aLaDemande ? '24' : a.startsAt|date('j', 'Africa/Porto-Novo') }}</span>
+                                <span class="dial__month">{{ a.direct.aLaDemande ? 'heures' : a.moisCourt }}</span>
                             </span>
-                            <span class="dial__venue"><span class="dial__brand">En direct</span> En ligne</span>
-                            <span class="dial__meta">{{ a.heure }}{% if t and a.tarifs|length > 1 %} · {{ t.name }}{% endif %}</span>
+                            <span class="dial__venue"><span class="dial__brand">{{ a.direct.aLaDemande ? 'À la demande' : 'En direct' }}</span> En ligne</span>
+                            <span class="dial__meta">{{ a.direct.aLaDemande ? 'Quand vous voulez' : a.heure }}{% if t and a.tarifs|length > 1 %} · {{ t.name }}{% endif %}</span>
                             <span class="dial__foot">
                                 {% if actif %}
                                     <span class="dial__price">{{ t.price|number_format(0, ',', ' ') }}&nbsp;F</span>
@@ -182,10 +184,15 @@
             {% if acces_en_vente %}
                 {# Affiché et exigé par le JS quand un accès au direct est choisi ; le serveur le vérifie #}
                 <div class="order__rules" data-booking-target="rules">
-                    <p>Pas de pause ni de rediffusion. Votre code d'accès arrive avec votre billet&nbsp;: saisissez-le sur <a href="{{ path('app_live') }}" data-turbo="false">la page du direct</a>. Un code fonctionne sur un appareil à la fois.</p>
+                    {% if direct_en_vente %}
+                        <p data-booking-target="liveRules">Pas de pause ni de rediffusion. Votre code d'accès arrive avec votre billet&nbsp;: saisissez-le sur <a href="{{ path('app_live') }}" data-turbo="false">la page du direct</a>. Un code fonctionne sur un appareil à la fois.</p>
+                    {% endif %}
+                    {% if demande_en_vente %}
+                        <p data-booking-target="demandeRules">Séance à la demande&nbsp;: valable 24&nbsp;h après son lancement, avec pause possible, sans retour en arrière ni avance. Votre code d'accès arrive avec votre billet&nbsp;: saisissez-le sur <a href="{{ path('app_demande') }}" data-turbo="false">la page à la demande</a>. Un code fonctionne sur un appareil à la fois.</p>
+                    {% endif %}
                     <label class="step__check">
                         <input type="checkbox" name="regles_direct" value="1" data-booking-target="rulesCheck"{{ commande.reglesAcceptees ? ' checked' }}>
-                        <span>Achat d'un accès au direct&nbsp;: je m'engage à ne pas le capturer, l'enregistrer ni le diffuser, et je connais les poursuites judiciaires encourues.</span>
+                        <span>Achat d'un accès en ligne&nbsp;: je m'engage à ne pas capturer, enregistrer ni diffuser la vidéo, et je connais les poursuites judiciaires encourues.</span>
                     </label>
                     {% if e.regles_direct is defined %}<p class="order__error">{{ e.regles_direct }}</p>{% endif %}
                 </div>

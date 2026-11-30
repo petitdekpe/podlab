@@ -85,7 +85,9 @@ final class Commande
         }
 
         if ($seance instanceof AccesDirect && !$this->reglesAcceptees) {
-            $this->errors['regles_direct'] = 'Cochez cette case pour acheter un accès au direct.';
+            $this->errors['regles_direct'] = $seance->direct->aLaDemande
+                ? 'Cochez cette case pour acheter une séance à la demande.'
+                : 'Cochez cette case pour acheter un accès au direct.';
         }
         if ('' === $this->firstName) {
             $this->errors['prenom'] = 'Indiquez votre prénom.';

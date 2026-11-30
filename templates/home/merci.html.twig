@@ -21,8 +21,8 @@
         <div class="live__panel thanks__panel">
             {% if statut == 'validated' %}
                 <p class="eyebrow">Paiement confirmé</p>
-                <h1 class="live__panel-title">Merci, votre {{ acces_direct ? 'accès au direct' : 'place' }} est réservé{{ acces_direct ? '' : 'e' }}&nbsp;!</h1>
-                <p class="live__panel-text">Vos billets ont été envoyés{% if email %} à <strong>{{ email }}</strong>{% endif %}. Pensez à vérifier vos spams. {% if acces_direct %}Votre code d'accès au direct est avec votre billet&nbsp;: saisissez-le sur la page du direct, sur un seul appareil à la fois.{% else %}Montrez-les à l'entrée, sur votre téléphone ou imprimés.{% endif %}</p>
+                <h1 class="live__panel-title">Merci, votre {{ demande ? 'séance à la demande est réservée' : (acces_direct ? 'accès au direct est réservé' : 'place est réservée') }}&nbsp;!</h1>
+                <p class="live__panel-text">Vos billets ont été envoyés{% if email %} à <strong>{{ email }}</strong>{% endif %}. Pensez à vérifier vos spams. {% if demande %}Votre code d'accès est avec votre billet&nbsp;: saisissez-le sur la page de votre séance, sur un seul appareil à la fois. Les 24&nbsp;heures commencent seulement quand vous la lancez.{% elseif acces_direct %}Votre code d'accès au direct est avec votre billet&nbsp;: saisissez-le sur la page du direct, sur un seul appareil à la fois.{% else %}Montrez-les à l'entrée, sur votre téléphone ou imprimés.{% endif %}</p>
             {% elseif statut in ['pending', 'processing'] %}
                 <p class="eyebrow">Paiement en cours de confirmation</p>
                 <h1 class="live__panel-title">Encore quelques secondes…</h1>
@@ -40,6 +40,9 @@
             {% if quand_direct %}
                 <p class="thanks__seance">{{ quand_direct }} · en ligne<br><span>Heure du Bénin</span></p>
             {% endif %}
+            {% if limite_demande %}
+                <p class="thanks__seance">À la demande · en ligne<br><span>À lancer avant le {{ limite_demande }} (heure du Bénin)</span></p>
+            {% endif %}
             {% if seance %}
                 <p class="thanks__seance">{{ seance.jour }} · {{ seance.heure }} · {{ seance.salle.name }}<br><span>{{ [seance.salle.sub, seance.salle.address]|filter(v => v)|join(', ') }}</span></p>
                 {% set portes = seance.evenement.portes %}
@@ -52,6 +55,8 @@
             <div class="thanks__actions">
                 {% if statut in ['cancelled', 'refunded'] %}
                     <a href="{{ path('app_home') }}#reservation" data-turbo="false" class="btn btn--primary">Recommencer ma réservation</a>
+                {% elseif demande %}
+                    <a href="{{ path('app_demande_seance', { id: demande }) }}" data-turbo="false" class="btn btn--primary">Aller à ma séance</a>
                 {% elseif acces_direct %}
                     <a href="{{ path('app_live') }}" data-turbo="false" class="btn btn--primary">Aller sur la page du direct</a>
                 {% else %}

@@ -53,7 +53,7 @@ final class Billetterie implements ResetInterface
 
         $directs = [];
         foreach ($this->programme->directsAVenir() as $direct) {
-            if (null !== $direct->evenement) {
+            if (null !== $direct->evenement && !$direct->aLaDemande) {
                 $directs[$direct->evenement->getCle()] ??= $direct;
             }
         }
@@ -67,8 +67,8 @@ final class Billetterie implements ResetInterface
     }
 
     /**
-     * Les accès aux directs à venir ou en cours (vendus jusqu'à la fin du direct),
-     * indexés par clé.
+     * Les accès aux directs à venir ou en cours et aux séances à la demande (vendus
+     * jusqu'à leur fin), indexés par clé.
      *
      * @return array<string, AccesDirect>
      */

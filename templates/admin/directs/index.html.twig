@@ -6,15 +6,19 @@
 {% block admin_content %}
     <div class="adm-head">
         <h1 class="adm-h1">Directs</h1>
-        <a class="adm-btn adm-btn--primary" href="{{ path('app_admin_direct_nouveau') }}">Ajouter un direct</a>
+        <div class="adm-actions">
+            <a class="adm-btn adm-btn--primary" href="{{ path('app_admin_direct_nouveau') }}">Ajouter un direct</a>
+            <a class="adm-btn" href="{{ path('app_admin_direct_nouveau', {demande: 1}) }}">Ajouter une séance à la demande</a>
+        </div>
     </div>
-    <p class="adm-muted">La page du direct présente celui en cours, sinon le prochain. Un direct terminé y reste affiché une heure.</p>
+    <p class="adm-muted">La page du direct présente celui en cours, sinon le prochain. Un direct terminé y reste affiché une heure. Les séances à la demande ont leur propre page.</p>
 
     {% for l in lignes %}
         {% set d = l.d %}
         <section class="adm-card">
             <h2 class="adm-h2">
                 {{ d.titre }}
+                {% if d.aLaDemande %}<span class="adm-seance__state">À la demande</span>{% endif %}
                 <span class="adm-seance__state{{ l.phase == 'en_cours' ? ' adm-seance__state--en_vente' }}">{{ {avant: 'À venir', en_cours: 'En cours', termine: 'Terminé'}[l.phase] }}</span>
                 {% if not d.publie %}<span class="adm-seance__state">Masqué</span>{% elseif d is same as(actuel) %}<span class="adm-seance__state">Sur la page du direct</span>{% endif %}
                 {% if not d.accesOuvert %}<span class="adm-seance__state adm-seance__state--complet">Accès fermé</span>{% endif %}
@@ -22,6 +26,7 @@
             <p class="adm-muted">
                 Du {{ d.ouverture|date('d/m/Y H:i', 'Africa/Porto-Novo') }} au {{ d.fin|date('d/m/Y H:i', 'Africa/Porto-Novo') }} (heure du Bénin){% if d.evenement %} · séance {{ d.evenement.libelle }}{% endif %}<br>
                 {{ l.stats.total }} billet{{ l.stats.total > 1 ? 's' }} validé{{ l.stats.total > 1 ? 's' }} · {{ l.stats.active }} connecté{{ l.stats.active > 1 ? 's' }} maintenant
+                {% if d.aLaDemande and d.publie %}<br><a href="{{ path('app_demande_seance', {id: d.id}) }}" target="_blank" rel="noopener">Page de la séance ↗</a>{% endif %}
             </p>
             {% if l.phase != 'termine' %}
                 {% if not d.youtube %}<p class="adm-alert adm-alert--error">Aucune vidéo YouTube.</p>{% endif %}

@@ -14,7 +14,7 @@ import { track } from '../tracking.js';
  * - Un seul envoi : le bouton est désactivé pendant l'ouverture du paiement.
  */
 export default class extends Controller {
-    static targets = ['form', 'quantity', 'total', 'totalLabel', 'promo', 'submit', 'details', 'quantityLegend', 'rules', 'rulesCheck'];
+    static targets = ['form', 'quantity', 'total', 'totalLabel', 'promo', 'submit', 'details', 'quantityLegend', 'rules', 'rulesCheck', 'liveRules', 'demandeRules'];
 
     connect() {
         // Places et coordonnées n'apparaissent qu'une fois la séance choisie
@@ -83,6 +83,10 @@ export default class extends Controller {
             this.rulesTarget.hidden = !direct;
             this.rulesCheckTarget.required = direct;
         }
+        // Les règles affichées sont celles de l'accès choisi : direct ou à la demande
+        const demande = Boolean(selected?.dataset.demande);
+        if (this.hasLiveRulesTarget) this.liveRulesTarget.hidden = demande;
+        if (this.hasDemandeRulesTarget) this.demandeRulesTarget.hidden = !demande;
         const max = selected ? Number(selected.dataset.max) || 1 : 10;
         this.quantityTarget.max = max;
 

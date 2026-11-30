@@ -1,0 +1,98 @@
+{# Pop-up d'une séance à la demande : même parcours que celui d'un direct (annonce → 1. principe
+   → 2. règles → 3. engagement → formulaire de billetterie). Variables : d (App\Entity\Direct),
+   a (App\Billetterie\AccesDirect).
+   S'ouvre à chaque clic sur un bouton data-open-modal="{{ d.fenetre }}". #}
+{% set tarif = a and a.onSale ? a.tarifsEnVente|first : null %}
+{% set limite = d.fin|date('d/m/Y à H\\hi', 'Africa/Porto-Novo') %}
+<dialog
+    class="modal"
+    data-controller="modal steps"
+    data-modal-id-value="{{ d.fenetre }}"
+    data-modal-auto-open-value="false"
+    data-steps-storage-key-value="live-purchase-steps-{{ d.id }}"
+    data-action="click->modal#backdrop close->modal#closed close->steps#reset change->steps#sync"
+    aria-labelledby="{{ d.fenetre }}-title"
+>
+    <div class="modal__box">
+        <button type="button" class="modal__close" data-action="modal#close" aria-label="Fermer la fenêtre">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+
+        {# ===== Annonce ===== #}
+        <section class="step" data-steps-target="panel">
+            <p class="eyebrow">À la demande</p>
+            <h2 id="{{ d.fenetre }}-title" class="modal__title" tabindex="-1">Regardez quand vous voulez</h2>
+            <p class="modal__text"><strong>{{ d.titre }}</strong>, depuis chez vous&nbsp;: {% if tarif %}<strong>la séance est en vente</strong>. {% endif %}Vous la lancez au moment de votre choix, avant le {{ limite }} (heure du Bénin).</p>
+            <p class="modal__text">Avant d'acheter, prenez une minute pour comprendre comment elle fonctionne&nbsp;: trois courtes étapes.</p>
+            <div class="step__actions">
+                <button type="button" class="btn btn--primary" data-action="steps#start">Acheter une séance</button>
+                <button type="button" class="btn btn--quiet" data-action="modal#close">Plus tard</button>
+            </div>
+            <p class="modal__text">Vous avez déjà votre code&nbsp;? <a href="{{ path('app_demande_seance', { id: d.id }) }}" data-turbo="false">Aller à ma séance</a>.</p>
+        </section>
+
+        {# ===== Étape 1 : le principe ===== #}
+        <section class="step" data-steps-target="panel" hidden>
+            <p class="step__count">Étape 1 sur 3 <span class="step__bar" aria-hidden="true"><i class="is-on"></i><i></i><i></i></span></p>
+            <h2 class="modal__title" tabindex="-1">Le principe&nbsp;: une séance de 24&nbsp;heures</h2>
+            <ol class="timeline">
+                <li class="timeline__item">
+                    <p class="timeline__when">Après l'achat</p>
+                    <p class="timeline__what">Votre code arrive avec votre billet. Le saisir ne lance rien&nbsp;: vous choisissez votre moment, avant le {{ limite }}.</p>
+                </li>
+                <li class="timeline__item timeline__item--live">
+                    <p class="timeline__when">Au lancement · 24&nbsp;heures</p>
+                    <p class="timeline__what">Vous regardez à votre rythme&nbsp;: <strong>mettez en pause</strong> et reprenez là où vous en étiez.</p>
+                </li>
+                <li class="timeline__item">
+                    <p class="timeline__when">Après les 24&nbsp;heures</p>
+                    <p class="timeline__what"><strong>C'est fini</strong>, même si vous n'avez pas tout vu. La séance se termine aussi dès que la vidéo a été vue jusqu'au bout.</p>
+                </li>
+            </ol>
+            <div class="step__actions">
+                <button type="button" class="btn btn--quiet" data-action="steps#back">Retour</button>
+                <button type="button" class="btn btn--primary" data-action="steps#next">Continuer</button>
+            </div>
+        </section>
+
+        {# ===== Étape 2 : les règles ===== #}
+        <section class="step" data-steps-target="panel" hidden>
+            <p class="step__count">Étape 2 sur 3 <span class="step__bar" aria-hidden="true"><i class="is-on"></i><i class="is-on"></i><i></i></span></p>
+            <h2 class="modal__title" tabindex="-1">Les règles de la séance</h2>
+            <ul class="bullets step__list">
+                <li><strong>Pause autorisée.</strong> C'est la seule commande de lecture, avec le volume et le plein écran.</li>
+                <li><strong>Ni retour en arrière, ni avance rapide.</strong></li>
+                <li><strong>Un code, un appareil à la fois.</strong> En changeant d'appareil, vous reprenez au même endroit et le premier est déconnecté.</li>
+                <li><strong>Prévoyez une bonne connexion</strong> (Wi-Fi ou 4G).</li>
+            </ul>
+            <div class="step__actions">
+                <button type="button" class="btn btn--quiet" data-action="steps#back">Retour</button>
+                <button type="button" class="btn btn--primary" data-action="steps#next">Continuer</button>
+            </div>
+        </section>
+
+        {# ===== Étape 3 : avertissement ===== #}
+        <section class="step" data-steps-target="panel" hidden>
+            <p class="step__count">Étape 3 sur 3 <span class="step__bar" aria-hidden="true"><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i></span></p>
+            <h2 class="modal__title" tabindex="-1">Avertissement&nbsp;: cette vidéo est protégée</h2>
+            <div class="step__warning" role="note">
+                <p><strong>Toute capture d'écran, tout enregistrement, toute copie ou diffusion de la vidéo est strictement interdit</strong>, en tout ou en partie, y compris sur les réseaux sociaux ou les messageries.</p>
+                {% if d.filigrane %}<p>Chaque accès est identifié&nbsp;: le numéro de votre billet s'affiche sur la vidéo. Toute fuite peut être retracée jusqu'à votre billet.</p>{% endif %}
+                <p><strong>Toute personne qui enregistre ou diffuse la vidéo s'expose à des poursuites judiciaires.</strong></p>
+            </div>
+            <label class="step__check">
+                <input type="checkbox" data-steps-target="check">
+                <span>J'ai compris le principe et les règles (24&nbsp;heures après le lancement, pause possible, ni retour ni avance). Je m'engage à ne pas capturer, enregistrer ni diffuser la vidéo, et je suis conscient(e) des poursuites judiciaires encourues.</span>
+            </label>
+            <div class="step__actions">
+                <button type="button" class="btn btn--quiet" data-action="steps#back">Retour</button>
+                {% if tarif %}
+                    <button type="button" class="btn btn--primary" data-steps-target="next" data-action="steps#finish" data-steps-billet-param="{{ a.key }}|{{ tarif.id }}" disabled>Valider et choisir ma séance</button>
+                {% endif %}
+            </div>
+            {% if not tarif %}
+                <p class="modal__soon">{{ a and a.soldOut ? 'Les séances à la demande sont sold out.' : 'La vente des séances à la demande n\'est pas ouverte pour le moment.' }}</p>
+            {% endif %}
+        </section>
+    </div>
+</dialog>

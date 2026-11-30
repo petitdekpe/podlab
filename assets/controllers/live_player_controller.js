@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { loadYouTubeApi } from '../youtube.js';
 
 /*
  * Lecteur du direct (YouTube en mode « verrouillé »).
@@ -38,25 +39,6 @@ const CLOCK_EVERY = 500;
 const PASSAGES = 3;
 const MAX_DRIFT = 5; // secondes d'écart tolérées avec la diffusion
 const SEEK_EVERY = 10_000; // au plus un recalage par période : une connexion lente doit pouvoir charger
-
-let youtubeApi = null;
-function loadYouTubeApi() {
-    if (window.YT?.Player) return Promise.resolve();
-    if (youtubeApi) return youtubeApi;
-
-    youtubeApi = new Promise((resolve) => {
-        const previous = window.onYouTubeIframeAPIReady;
-        window.onYouTubeIframeAPIReady = () => {
-            previous?.();
-            resolve();
-        };
-        const script = document.createElement('script');
-        script.src = 'https://www.youtube.com/iframe_api';
-        document.head.appendChild(script);
-    });
-
-    return youtubeApi;
-}
 
 export default class extends Controller {
     static values = { fluxUrl: String, pingUrl: String, csrf: String, endsAt: String, miniUrl: String };

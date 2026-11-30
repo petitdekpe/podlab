@@ -7,7 +7,10 @@ use App\Site\DateFr;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Un direct en ligne (page /live), géré dans /admin.
+ * Une diffusion en ligne, gérée dans /admin : un direct à heure fixe (page /live),
+ * ou une séance à la demande (page /a-la-demande) que chaque billet lance quand il
+ * veut, pour 24 h, avec la pause pour seule commande. Pour celle-ci, la fenêtre
+ * ouverture – fin est la période pendant laquelle on achète et on lance la séance.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'live_direct')]
@@ -16,6 +19,9 @@ class Direct
     public const AVANT = 'avant';
     public const EN_COURS = 'en_cours';
     public const TERMINE = 'termine';
+
+    /** Séance à la demande : validité à partir de son lancement par le spectateur, en secondes */
+    public const DUREE_SEANCE = 86400;
 
     /** Habillage publicitaire en L : nombre de passages par direct, et durée par défaut en secondes */
     public const PASSAGES = 3;
@@ -71,6 +77,10 @@ class Direct
     #[ORM\Column]
     public bool $publie = true;
 
+    /** Visionnage à la demande, et non un direct */
+    #[ORM\Column(options: ['default' => false])]
+    public bool $aLaDemande = false;
+
     #[ORM\Column(options: ['default' => true])]
     public bool $habillage = true;
 
@@ -118,7 +128,7 @@ class Direct
     /** Vidéo enregistrée : instant où elle démarre pour tout le monde ; null pour un direct YouTube. */
     public function lancement(): ?\DateTimeImmutable
     {
-        if (!$this->enregistree) {
+        if (!$this->enregistree || $this->aLaDemande) {
             return null;
         }
         if ('' !== $this->lancementHeure) {
@@ -149,7 +159,8 @@ class Direct
      */
     public function passagesHabillage(): array
     {
-        if (!$this->habillage || $this->enregistree) {
+        // À la demande : chacun regarde à son heure, le lecteur place les passages sur la vidéo
+        if (!$this->habillage || $this->enregistree || $this->aLaDemande) {
             return [];
         }
 

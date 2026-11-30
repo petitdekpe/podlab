@@ -1,0 +1,212 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}À la demande · Podlab × Bénin Bouge{% endblock %}
+
+{% block meta %}
+    <meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% set legal %}
+    <p class="live__legal"><strong>Toute capture d'écran, tout enregistrement ou toute diffusion de la vidéo est strictement interdit</strong> et expose à des poursuites judiciaires.</p>
+{% endset %}
+
+{% block body %}
+    <header class="container site-header">
+        <a href="{{ path('app_home') }}" data-turbo="false" class="brand" aria-label="Podlab × Bénin Bouge, retour au site">
+            <img src="{{ asset('images/logo-podlab.jpg') }}" alt="Podlab" class="brand__podlab">
+            <span class="brand__times" aria-hidden="true">×</span>
+            <img src="{{ asset('images/logo-benin-bouge.png') }}" alt="Bénin Bouge" class="brand__bb">
+        </a>
+        {% if offre and connecte|default(false) and not is_super %}
+            <form method="post" action="{{ path('app_demande_sortie', { id: offre.id }) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('demande') }}">
+                <button type="submit" class="live__quit">Quitter</button>
+            </form>
+        {% endif %}
+    </header>
+
+    <main class="container live">
+        <p class="eyebrow">Séance à la demande</p>
+        <h1 class="live__title">{{ offre ? offre.titre : 'À la demande' }}</h1>
+
+        {# ---------- Code d'accès ---------- #}
+        {% if etat == 'verrouille' %}
+            <section class="live__panel" aria-labelledby="demande-code-title">
+                <h2 id="demande-code-title" class="live__panel-title">Entrez le code de votre billet</h2>
+                <p class="live__panel-text">C'est le code imprimé sous le QR de votre billet Tick Africa, reçu par e-mail. Recopiez-le en respectant les majuscules et les minuscules. Un code ne fonctionne que sur un seul appareil à la fois.</p>
+
+                {% for message in app.flashes('demande_error') %}
+                    <p class="live__error" role="alert">{{ message }}</p>
+                {% endfor %}
+
+                <form method="post" action="{{ path('app_demande_acces', { id: offre.id }) }}" class="live__form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('demande') }}">
+                    <label class="live__label" for="demande-code">Code du billet</label>
+                    <input id="demande-code" name="code" type="text" class="live__input" placeholder="Ex. kR4mNpQ2"
+                           autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" required>
+                    <button type="submit" class="btn btn--primary btn--lg btn--block">Accéder à ma séance</button>
+                </form>
+                <p class="live__hint-text">{% if offre_close %}La période pour lancer une séance est terminée depuis le {{ fin_label }} (heure du Bénin). Si vous aviez déjà lancé la vôtre, saisissez votre code pour la reprendre.{% else %}Saisir le code ne lance pas la séance. Une fois lancée, elle reste valable 24&nbsp;heures. Séance à lancer du {{ opens_label }} au {{ fin_label }} (heure du Bénin).{% endif %}</p>
+                {{ legal }}
+            </section>
+
+        {# ---------- Billet repris ailleurs ---------- #}
+        {% elseif etat == 'remplace' %}
+            <section class="live__panel">
+                <h2 class="live__panel-title">Ce billet est utilisé sur un autre appareil</h2>
+                <p class="live__panel-text">Un code ne fonctionne que sur un appareil à la fois. Vous pouvez reprendre la main ici, l'autre appareil sera alors déconnecté.</p>
+                <form method="post" action="{{ path('app_demande_reprendre', { id: offre.id }) }}" class="live__form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('demande') }}">
+                    <button type="submit" class="btn btn--primary btn--lg btn--block">Reprendre ici</button>
+                </form>
+            </section>
+
+        {# ---------- Pas encore disponible ---------- #}
+        {% elseif etat == 'attente' %}
+            <section class="live__panel" data-controller="reload-at" data-reload-at-at-value="{{ offre.ouverture|date('c') }}">
+                <h2 class="live__panel-title">Bienvenue, votre billet est validé</h2>
+                <p class="live__panel-text">La séance sera disponible le <strong>{{ opens_label }}</strong> (heure du Bénin). Vous la lancerez quand vous voudrez, jusqu'au {{ fin_label }}.</p>
+            </section>
+
+        {# ---------- Prête à être lancée ---------- #}
+        {% elseif etat == 'prete' %}
+            <section class="live__panel">
+                <h2 class="live__panel-title">Votre séance est prête</h2>
+                {% if offre.youtube %}
+                    <p class="live__panel-text">Lancez-la au moment où vous êtes prêt à regarder&nbsp;: elle reste ensuite valable <strong>24&nbsp;heures</strong>.</p>
+                    <ul class="bullets step__list">
+                        <li><strong>Vous pouvez mettre en pause</strong> et reprendre plus tard, pendant ces 24&nbsp;heures.</li>
+                        <li><strong>Ni retour en arrière, ni avance rapide.</strong></li>
+                        <li><strong>Une seule séance&nbsp;:</strong> une fois la vidéo terminée, ou les 24&nbsp;heures écoulées, c'est fini.</li>
+                    </ul>
+                    <form method="post" action="{{ path('app_demande_lancer', { id: offre.id }) }}" class="live__form">
+                        <input type="hidden" name="_token" value="{{ csrf_token('demande') }}">
+                        <button type="submit" class="btn btn--primary btn--lg btn--block">Lancer ma séance (24&nbsp;h)</button>
+                    </form>
+                    <p class="live__hint-text">À lancer avant le {{ fin_label }} (heure du Bénin).</p>
+                {% else %}
+                    <p class="live__panel-text">La vidéo n'est pas encore en ligne. Revenez un peu plus tard&nbsp;: vos 24&nbsp;heures ne commenceront que lorsque vous lancerez la séance.</p>
+                {% endif %}
+                {{ legal }}
+            </section>
+
+        {# ---------- Lecteur ---------- #}
+        {% elseif etat == 'lecture' %}
+            <div class="live__player"
+                 data-controller="vod-player"
+                 data-vod-player-flux-url-value="{{ path('app_demande_flux', { id: offre.id }) }}"
+                 data-vod-player-suivi-url-value="{{ path('app_demande_suivi', { id: offre.id }) }}"
+                 data-vod-player-csrf-value="{{ csrf_token('demande') }}">
+                <div class="live__stage" data-vod-player-target="stage">
+                    {# Image 16:9 : l'habillage publicitaire derrière, la vidéo devant, réduite pendant un passage #}
+                    <div class="live__canvas">
+                        <img class="live__habillage" src="{{ asset('images/habillage-tickafrica.webp') }}" width="1920" height="1080"
+                             alt="Publicité Tick Africa : votre billetterie en ligne sur tick.africa">
+                        <div class="live__video">
+                            <div class="live__frame" data-vod-player-target="frame"></div>
+                            {# Calque qui bloque tout accès au lecteur YouTube : un clic met seulement en pause #}
+                            <div class="live__shield" data-vod-player-target="shield" data-action="click->vod-player#toggle"></div>
+                            {% if watermark %}<p class="live__watermark" data-vod-player-target="watermark" aria-hidden="true">{{ watermark }}</p>{% endif %}
+                        </div>
+
+                        {# Masque aussi les suggestions que YouTube affiche à l'arrêt #}
+                        <div class="live__paused" data-vod-player-target="pausedPanel" hidden>
+                            <p class="live__panel-title">En pause</p>
+                            <button type="button" class="btn btn--primary" data-action="vod-player#toggle">Reprendre</button>
+                        </div>
+
+                        <div class="live__bar" data-vod-player-target="bar" hidden>
+                            <div class="live__bar-left">
+                                <button type="button" class="live__icon" data-vod-player-target="playBtn" data-action="vod-player#toggle" aria-label="Mettre en pause">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path data-vod-player-target="playIcon" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+                                </button>
+                                {# Simple repère : il ne permet pas de se déplacer dans la vidéo #}
+                                <span class="live__time" data-vod-player-target="time"></span>
+                            </div>
+                            <div class="live__bar-right">
+                                <button type="button" class="live__icon" data-vod-player-target="muteBtn" data-action="vod-player#toggleMute" aria-label="Couper le son">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path data-vod-player-target="waves" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+                                </button>
+                                <input type="range" min="0" max="100" value="100" class="live__volume" data-vod-player-target="volume" data-action="input->vod-player#setVolume" aria-label="Volume">
+                                <button type="button" class="live__icon" data-vod-player-target="fsBtn" data-action="vod-player#toggleFullscreen" aria-label="Plein écran">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="live__gate" data-vod-player-target="gate">
+                        <p class="live__gate-text" data-vod-player-target="status">Chargement de votre séance…</p>
+                        <button type="button" class="btn btn--primary btn--lg" data-vod-player-target="join" data-action="vod-player#join" disabled>{{ reprise ? 'Reprendre la séance' : 'Regarder' }}</button>
+                    </div>
+
+                    <div class="live__hint" data-vod-player-target="hint" hidden>
+                        <span>Lecture impossible pour le moment.</span>
+                        <button type="button" class="live__hint-btn" data-action="vod-player#retry">Relancer</button>
+                    </div>
+
+                    {# Panneaux affichés à la place de la vidéo #}
+                    <div class="live__blocked" data-vod-player-target="usedPanel" hidden>
+                        <p class="live__panel-title">Ce billet est utilisé sur un autre appareil</p>
+                        <p class="live__panel-text">Un code ne fonctionne que sur un appareil à la fois.</p>
+                        <form method="post" action="{{ path('app_demande_reprendre', { id: offre.id }) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('demande') }}">
+                            <button type="submit" class="btn btn--primary">Reprendre ici</button>
+                        </form>
+                    </div>
+                    <div class="live__blocked" data-vod-player-target="endedPanel" hidden>
+                        <p class="live__panel-title">Votre séance est terminée</p>
+                        <p class="live__panel-text">Merci d'avoir été avec nous. Suivez Podlab et Bénin Bouge pour la suite.</p>
+                    </div>
+                </div>
+
+                <p class="live__note">
+                    {% if is_super %}Aperçu administrateur&nbsp;: aucune position n'est gardée et rien n'expire.{% else %}Séance valable jusqu'au <strong>{{ expire_label }}</strong> (heure du Bénin)<span data-vod-player-target="remaining"></span>. Vous pouvez mettre en pause et reprendre pendant ce délai. Ni retour en arrière, ni avance rapide.{% endif %}
+                </p>
+                {{ legal }}
+            </div>
+
+        {# ---------- Accès fermé par l'administrateur ---------- #}
+        {% elseif etat == 'ferme' %}
+            <section class="live__panel">
+                <h2 class="live__panel-title">L'accès à la séance est momentanément fermé</h2>
+                <p class="live__panel-text">Réessayez dans quelques instants ou contactez les organisateurs.</p>
+            </section>
+
+        {# ---------- Séance finie ---------- #}
+        {% elseif etat in ['vue', 'expiree'] %}
+            <section class="live__panel">
+                <h2 class="live__panel-title">{{ etat == 'vue' ? 'Votre séance est terminée' : 'Votre séance a expiré' }}</h2>
+                <p class="live__panel-text">{{ etat == 'vue' ? "Vous avez vu la vidéo jusqu'au bout." : 'Les 24 heures qui suivent le lancement sont écoulées.' }} Merci d'avoir été avec nous. Suivez Podlab et Bénin Bouge pour la suite.</p>
+                <a href="{{ path('app_home') }}" data-turbo="false" class="btn btn--outline">Retour au site</a>
+            </section>
+
+        {# ---------- Offre close ---------- #}
+        {% elseif etat == 'cloturee' %}
+            <section class="live__panel">
+                <h2 class="live__panel-title">Cette séance n'est plus disponible</h2>
+                <p class="live__panel-text">Elle devait être lancée avant le {{ fin_label }} (heure du Bénin).</p>
+                <a href="{{ path('app_home') }}" data-turbo="false" class="btn btn--outline">Retour au site</a>
+            </section>
+
+        {# ---------- Plusieurs séances ---------- #}
+        {% elseif etat == 'liste' %}
+            <section class="live__panel">
+                <h2 class="live__panel-title">Choisissez la séance de votre billet</h2>
+                {% for o in offres %}
+                    <a href="{{ path('app_demande_seance', { id: o.id }) }}" data-turbo="false" class="btn btn--outline btn--block">{{ o.titre }}</a>
+                {% endfor %}
+            </section>
+
+        {# ---------- Aucune ---------- #}
+        {% else %}
+            <section class="live__panel">
+                <h2 class="live__panel-title">Aucune séance à la demande pour le moment</h2>
+                <p class="live__panel-text">Suivez Podlab et Bénin Bouge pour la prochaine annonce.</p>
+                <a href="{{ path('app_home') }}" data-turbo="false" class="btn btn--outline">Retour au site</a>
+            </section>
+        {% endif %}
+    </main>
+{% endblock %}
+
+{% block analytics %}{{ include('_analytics.html.twig') }}{% endblock %}

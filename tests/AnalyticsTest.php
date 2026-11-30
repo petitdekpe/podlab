@@ -19,11 +19,21 @@ final class AnalyticsTest extends WebTestCase
     private const ENV = ['TICKAFRICA_API_KEY' => 'ta_live_cle', 'TICKAFRICA_SEANCE_MARINA_28' => self::MARINA, 'VENTES_CODE' => '1003'];
 
     private string $statut = 'validated';
+    /** @var array<string, string> valeurs à rétablir après le test (celles de .env servent aux suivants) */
+    private array $env = [];
+
+    protected function setUp(): void
+    {
+        $this->env = array_intersect_key($_SERVER, self::ENV);
+    }
 
     protected function tearDown(): void
     {
         foreach (array_keys(self::ENV) as $name) {
             unset($_SERVER[$name], $_ENV[$name]);
+            if (isset($this->env[$name])) {
+                $_SERVER[$name] = $_ENV[$name] = $this->env[$name];
+            }
         }
         parent::tearDown();
     }

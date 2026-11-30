@@ -1,6 +1,8 @@
 {% extends 'admin/layout.html.twig' %}
 {% set active = 'directs' %}
-{% set titre_page = direct.id ? 'Configurer le direct' : 'Ajouter un direct' %}
+{% set titre_page = direct.aLaDemande
+    ? (direct.id ? 'Configurer la séance à la demande' : 'Ajouter une séance à la demande')
+    : (direct.id ? 'Configurer le direct' : 'Ajouter un direct') %}
 
 {% block admin_title %}{{ titre_page }}{% endblock %}
 
@@ -17,7 +19,12 @@
     <form method="post" class="adm-card adm-form adm-form--wide">
         <input type="hidden" name="_token" value="{{ csrf_token('admin') }}">
 
-        <label class="adm-label" for="titre">Titre affiché sur la page du direct</label>
+        <label class="adm-check">
+            <input type="checkbox" name="aLaDemande" value="1"{{ form.aLaDemande ? ' checked' }}>
+            <span><strong>Visionnage à la demande, et non un direct</strong><br><span class="adm-muted">Chaque acheteur lance sa séance quand il veut. Elle reste valable 24&nbsp;h, avec la pause pour seule commande&nbsp;: ni retour ni avance. Il faut une vidéo déjà en ligne et un événement Tick Africa réservé à cette offre. «&nbsp;Ouverture&nbsp;» et «&nbsp;Fin&nbsp;» délimitent la période pendant laquelle on achète et on lance la séance. La séance diffusée, la vidéo enregistrée et son heure de lancement sont alors ignorées.</span></span>
+        </label>
+
+        <label class="adm-label" for="titre">Titre affiché sur la page</label>
         <input id="titre" name="titre" type="text" class="adm-input" maxlength="120" value="{{ form.titre }}">
 
         <label class="adm-label" for="evenement">Séance diffusée</label>
@@ -53,7 +60,7 @@
                 <input id="fin" name="fin" type="datetime-local" class="adm-input" value="{{ form.fin }}" required>
             </div>
         </div>
-        <p class="adm-help">Heure du Bénin. Avant l'ouverture, les spectateurs voient un décompte. Après la fin, la vidéo est retirée.</p>
+        <p class="adm-help">Heure du Bénin. Pour un direct&nbsp;: avant l'ouverture, les spectateurs voient un décompte&nbsp;; après la fin, la vidéo est retirée. Pour une séance à la demande&nbsp;: la fin est la dernière limite pour lancer la séance, qui reste ensuite valable 24&nbsp;h, même au-delà.</p>
 
         <h2 class="adm-h2 adm-h2--section">Billets du direct</h2>
         <datalist id="tickafrica-events">
@@ -79,6 +86,7 @@
             Les moments sont automatiques&nbsp;: au quart, à la moitié et aux trois quarts de la diffusion.
             Pour une vidéo enregistrée, c'est la durée de la vidéo à partir de son lancement.
             Pour un direct, c'est la durée de la séance (sans séance, de l'ouverture à la fin).
+            À la demande, les passages suivent la position de chaque spectateur dans la vidéo.
             {% if direct.id and direct.passagesHabillage %}
                 <br><strong>Passages prévus&nbsp;: {{ direct.passagesHabillage|map(p => p|date('H\\hi', 'Africa/Porto-Novo'))|join(', ') }}.</strong>
             {% endif %}

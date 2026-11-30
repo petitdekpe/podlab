@@ -194,7 +194,7 @@
                     <span class="hero__cta-note">Mobile Money ou carte · billet envoyé par e-mail.</span>
                 {% endif %}
                 {% for d in directs %}
-                    <button type="button" class="btn btn--outline btn--lg" data-open-modal="{{ d.fenetre }}">Le {{ d.date }}, suivre le direct en ligne</button>
+                    <button type="button" class="btn btn--outline btn--lg" data-open-modal="{{ d.fenetre }}">{{ d.aLaDemande ? 'Regarder à la demande, depuis chez vous' : 'Le ' ~ d.date ~ ', suivre le direct en ligne' }}</button>
                 {% endfor %}
             </div>
         </section>
@@ -346,7 +346,7 @@
         {% if en_vente %}
             <a href="#reservation" class="btn btn--primary">Réserver · dès {{ prix }}&nbsp;FCFA</a>
         {% elseif directs %}
-            <button type="button" class="btn btn--primary" data-open-modal="{{ directs[0].fenetre }}">Suivre le direct</button>
+            <button type="button" class="btn btn--primary" data-open-modal="{{ directs[0].fenetre }}">{{ directs[0].aLaDemande ? 'Voir à la demande' : 'Suivre le direct' }}</button>
         {% else %}
             <a href="#reservation" class="btn btn--primary">Voir la billetterie</a>
         {% endif %}
@@ -354,7 +354,7 @@
 
     {# ---------- Pop-up de chaque direct : validations puis achat ---------- #}
     {% for d in directs %}
-        {{ include('home/_direct.html.twig', { d: d, a: acces['direct-' ~ d.id] ?? null, seance: d.evenement ? (seances[d.evenement.cle] ?? null) : null }) }}
+        {{ include(d.aLaDemande ? 'home/_demande.html.twig' : 'home/_direct.html.twig', { d: d, a: acces['direct-' ~ d.id] ?? null, seance: d.evenement ? (seances[d.evenement.cle] ?? null) : null }) }}
     {% endfor %}
 
     {# ---------- Footer ---------- #}

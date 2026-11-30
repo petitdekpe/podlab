@@ -101,6 +101,8 @@ final class HomeController extends AbstractController
             'email' => $commande->email,
             // Gardé à part : la page de remerciement reste juste même si le direct est fini
             'direct' => $seance instanceof AccesDirect,
+            // Séance à la demande : son identifiant, pour mener à sa page
+            'demande' => $seance instanceof AccesDirect && $seance->direct->aLaDemande ? $seance->direct->getId() : null,
             // Mesure d'audience et pixel Meta : aucune donnée sur l'acheteur
             'achat' => [
                 'currency' => 'XOF',
@@ -160,7 +162,9 @@ final class HomeController extends AbstractController
             'statut' => $statut,
             'seance' => $seance,
             'acces_direct' => $direct,
-            'quand_direct' => $offre instanceof AccesDirect ? $offre->jour().' · '.$offre->direct->horaire() : null,
+            'demande' => \is_array($derniere) ? ($derniere['demande'] ?? null) : null,
+            'quand_direct' => $offre instanceof AccesDirect && !$offre->direct->aLaDemande ? $offre->jour().' · '.$offre->direct->horaire() : null,
+            'limite_demande' => $offre instanceof AccesDirect && $offre->direct->aLaDemande ? DateFr::complet($offre->direct->fin()) : null,
             'lieux' => $lieux,
             'email' => \is_array($derniere) ? ($derniere['email'] ?? null) : null,
             'relance' => \in_array($statut, ['pending', 'processing'], true) && $request->query->getInt('n') < 6,
@@ -267,13 +271,16 @@ final class HomeController extends AbstractController
             // Accès aux directs, vendus par le même formulaire que les places
             'acces' => $acces,
             'acces_en_vente' => [] !== $accesEnVente,
+            // Les règles et les annonces diffèrent entre un direct et une séance à la demande
+            'direct_en_vente' => [] !== array_filter($accesEnVente, static fn (AccesDirect $a): bool => !$a->direct->aLaDemande),
+            'demande_en_vente' => [] !== array_filter($accesEnVente, static fn (AccesDirect $a): bool => $a->direct->aLaDemande),
             'complet_partout' => [] !== $seances && [] === array_filter($seances, static fn (Seance $s): bool => !$s->soldOut()),
             'decompte' => $this->decompte($prochaine?->startsAt ?? $now),
             'commande' => $commande,
             'csrf_id' => self::CSRF_ID,
             'directs' => $directs,
             // Pendant le direct, un bandeau mène à /live (la billetterie des séances reste accessible)
-            'direct_en_cours' => array_values(array_filter($directs, static fn (Direct $d): bool => Direct::EN_COURS === $d->phase($now)))[0] ?? null,
+            'direct_en_cours' => array_values(array_filter($directs, static fn (Direct $d): bool => !$d->aLaDemande && Direct::EN_COURS === $d->phase($now)))[0] ?? null,
         ], new Response(status: $status));
 
         // Places restantes en temps réel : pas de cache navigateur ni intermédiaire
